@@ -1,0 +1,18 @@
+{
+  "checked_on_kst": "2026-11-30",
+  "environment": "Separate Windows Git clone, new virtual environment and isolated user settings on the original laptop",
+  "python_version": "3.12.14",
+  "office_unit_tests_passed": 206,
+  "studio_unit_tests_passed": 23,
+  "windows_korean_speech_synthesis_verified": true,
+  "korean_phone_audio_verified": false,
+  "local_console_and_callback_project_identity_verified": true,
+  "local_status_and_assets_http_200": 8,
+  "browser_results": {"desktop_1440": "approved", "mobile_390": "rejected", "chapters": 6, "korean_cues": 14},
+  "film_rebuilt_from_original_capture": true,
+  "film_sha256": "33482fb4688d869aaa911f0dc8d1e87ef0aacf581af06dffb298271e9fa6bcb2",
+  "poster_sha256": "9e4189b8cacbf63cec32485c52735219c6d1e270cb48c307cd4ef99050bd536e",
+  "korean_track_sha256": "353ee17dbc9860ccb5fc04039bf3369f2c489ba2e083ac9c98369497c66c601d",
+  "real_calls_placed_by_this_check": 0,
+  "external_calendar_writes_by_this_check": 0
+}

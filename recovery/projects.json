@@ -1,0 +1,16 @@
+{
+  "github_owner": "gkstn0657-ship-it",
+  "checked_on": "2026-11-28",
+  "projects": [
+    {"name":"creamresellMultiagent","source":"github","branch":"main","commit":"3f3276d7ec34f72a11d9f59645e4fa017d41b40b"},
+    {"name":"taskpilot","source":"unavailable"},
+    {"name":"customizednote","source":"github","branch":"main","commit":"9f917b623258ed26fc20f3eb037b769b2d3120f9"},
+    {"name":"eval","source":"github","branch":"main","commit":"60c2f1632ad6f0f0df0a17971fa91da046ee3c68"},
+    {"name":"teacher-scheduler","source":"unavailable"},
+    {"name":"dino-diet-coach","source":"github","branch":"main","commit":"5cfee1e071ca59a188372416d95ef7b8fd544d6f"},
+    {"name":"multimodal-rag","source":"unavailable"},
+    {"name":"hybrid-search-eval","source":"backup_2026-08-21","branch":"master","commit":"48161fdf2c3a9ebc6a1fc6dafb0f76ec023d6641"},
+    {"name":"chat_rag","source":"github","branch":"main","commit":"7d13fd142a4f4a353b800cd9220d835b3ef15399"},
+    {"name":"manufacturing-erp-vb","source":"unavailable"}
+  ]
+}

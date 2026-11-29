@@ -8,4 +8,5 @@
 *.jpg binary
 *.wav binary
 *.mp4 binary
+*.vtt -text whitespace=cr-at-eol
 *.xz binary

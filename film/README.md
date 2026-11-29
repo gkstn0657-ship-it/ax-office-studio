@@ -13,7 +13,7 @@ npm install
 ffmpeg -version
 ```
 
-FFmpeg를 PATH에 추가하거나 `AX_FILM_FFMPEG`에 실행 파일 경로를 지정한다. 기본 브라우저는 Chrome이다. Edge로 촬영하려면 `$env:AX_FILM_BROWSER_CHANNEL='msedge'`를 설정한다.
+원본 인코딩에는 FFmpeg 9.0.2 Windows essentials 빌드를 사용했다. FFmpeg를 PATH에 추가하거나 `AX_FILM_FFMPEG`에 실행 파일 경로를 지정한다. 기본 브라우저는 Chrome이다. Edge로 촬영하려면 `$env:AX_FILM_BROWSER_CHANNEL='msedge'`를 설정한다.
 
 ## 원래 녹화본으로 편집
 
