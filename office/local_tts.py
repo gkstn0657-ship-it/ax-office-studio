@@ -12,6 +12,7 @@ import binascii
 import io
 import json
 import math
+import os
 import subprocess
 import threading
 import time
@@ -22,7 +23,7 @@ MAX_CHARS = 1500
 MAX_WAV_BYTES = 6 * 1024 * 1024
 TIMEOUT_SECONDS = 20
 _WORKER = Path(__file__).resolve().with_name('native_tts.ps1')
-_POWERSHELL = Path(r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe')
+_POWERSHELL = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
 _LOCK = threading.RLock()
 _CACHE = None
 

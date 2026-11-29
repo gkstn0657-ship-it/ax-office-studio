@@ -1,0 +1,139 @@
+{
+  "base": "https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site",
+  "verified_at": "2026-11-29T14:55:22.626Z",
+  "sha256": "33482fb4688d869aaa911f0dc8d1e87ef0aacf581af06dffb298271e9fa6bcb2",
+  "size": 6791407,
+  "byte_ranges": [
+    [
+      "first",
+      206,
+      "bytes 0-255/6791407"
+    ],
+    [
+      "middle",
+      206,
+      "bytes 8192-9000/6791407"
+    ],
+    [
+      "tail",
+      206,
+      "bytes 6791308-6791406/6791407"
+    ]
+  ],
+  "results": [
+    {
+      "width": 1440,
+      "height": 940,
+      "geometry": {
+        "viewport": 1440,
+        "document": 1440
+      },
+      "video": {
+        "duration": 73.4,
+        "width": 1280,
+        "height": 720,
+        "controls": true,
+        "audio": 10847,
+        "preload": "none",
+        "captions": [
+          "ko"
+        ],
+        "current_time": 0.410226,
+        "autoplay": false,
+        "src": "/media/ax-office-demo.mp4"
+      },
+      "korean_cues": 14,
+      "chapters": [
+        {
+          "seconds": 0,
+          "label": "0:00 출시 연기 상황"
+        },
+        {
+          "seconds": 10.4,
+          "label": "0:10 업체 선택과 통화 시작"
+        },
+        {
+          "seconds": 20.1,
+          "label": "0:20 일정과 비용 문의"
+        },
+        {
+          "seconds": 36.1,
+          "label": "0:36 대체 시간 재확인"
+        },
+        {
+          "seconds": 46.6,
+          "label": "0:46 담당자 승인"
+        },
+        {
+          "seconds": 57.3,
+          "label": "0:57 캘린더 결과 조회"
+        }
+      ],
+      "unique_frames": 6,
+      "api_requests": 6,
+      "decision": "approved",
+      "event_id": "demo-0df3419b-84ea-42a5-8f66-06409555f3c6-shooting",
+      "original": "2026-12-14T10:00:00+09:00",
+      "readback": "2026-12-21T14:30:00+09:00",
+      "fee": 120000,
+      "js_errors": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "geometry": {
+        "viewport": 390,
+        "document": 390
+      },
+      "video": {
+        "duration": 73.4,
+        "width": 1280,
+        "height": 720,
+        "controls": true,
+        "audio": 10847,
+        "preload": "none",
+        "captions": [
+          "ko"
+        ],
+        "current_time": 0.423251,
+        "autoplay": false,
+        "src": "/media/ax-office-demo.mp4"
+      },
+      "korean_cues": 14,
+      "chapters": [
+        {
+          "seconds": 0,
+          "label": "0:00 출시 연기 상황"
+        },
+        {
+          "seconds": 10.4,
+          "label": "0:10 업체 선택과 통화 시작"
+        },
+        {
+          "seconds": 20.1,
+          "label": "0:20 일정과 비용 문의"
+        },
+        {
+          "seconds": 36.1,
+          "label": "0:36 대체 시간 재확인"
+        },
+        {
+          "seconds": 46.6,
+          "label": "0:46 담당자 승인"
+        },
+        {
+          "seconds": 57.3,
+          "label": "0:57 캘린더 결과 조회"
+        }
+      ],
+      "unique_frames": 6,
+      "api_requests": 6,
+      "decision": "rejected",
+      "event_id": "demo-227e6c59-f1a4-4d94-b0b5-bb1ccc50a595-shooting",
+      "original": "2026-12-14T10:00:00+09:00",
+      "readback": "2026-12-14T10:00:00+09:00",
+      "fee": 150000,
+      "js_errors": []
+    }
+  ]
+}

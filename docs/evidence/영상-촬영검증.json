@@ -1,0 +1,39 @@
+{
+  "actual_browser_actions": true,
+  "api": [
+    {
+      "path": "/api/demo/session",
+      "status": 201
+    },
+    {
+      "path": "/api/demo/turn",
+      "status": 200
+    },
+    {
+      "path": "/api/demo/turn",
+      "status": 200
+    },
+    {
+      "path": "/api/demo/turn",
+      "status": 200
+    },
+    {
+      "path": "/api/demo/turn",
+      "status": 200
+    },
+    {
+      "path": "/api/demo/decision",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "before": "2026-12-14T10:00:00+09:00",
+  "after": "2026-12-21T14:30:00+09:00",
+  "event_id_same": true,
+  "approved": "approved",
+  "fee": 120000,
+  "effects": 2,
+  "reload_preserved": true,
+  "pstn": false,
+  "google_write": false
+}

@@ -1,0 +1,34 @@
+{
+  "url": "https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site",
+  "checked_at": "2026-11-29T09:09:35.737Z",
+  "results": [
+    {
+      "device": "desktop",
+      "layout": {
+        "viewport": 1440,
+        "content": 1440
+      },
+      "outcome": "approved",
+      "cost": 120000,
+      "event_id": "demo-07f407ba-c75d-42eb-b3af-9057e58054a4-shooting",
+      "original": "2026-12-14T10:00:00+09:00",
+      "readback": "2026-12-21T14:30:00+09:00",
+      "browser_errors": [],
+      "successful_api_requests": 6
+    },
+    {
+      "device": "mobile",
+      "layout": {
+        "viewport": 390,
+        "content": 390
+      },
+      "outcome": "rejected",
+      "cost": 150000,
+      "event_id": "demo-f779df23-d768-48f3-b345-781f5548b722-shooting",
+      "original": "2026-12-14T10:00:00+09:00",
+      "readback": "2026-12-14T10:00:00+09:00",
+      "browser_errors": [],
+      "successful_api_requests": 6
+    }
+  ]
+}

@@ -7,10 +7,12 @@ The script never accesses Google credentials or performs a network mutation.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 
-from phone_calendar import PhoneCalendar, PhoneCalendarError
+from phone_calendar import MARKER, PhoneCalendar, PhoneCalendarError
 
 ROOT = Path(__file__).resolve().parent
 
@@ -31,6 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=ROOT/'data')
     commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('bind', help='Use the connected Codex account after spoken approval; local setup only.')
     commands.add_parser('pending')
     claim = commands.add_parser('claim')
     claim.add_argument('operation_id')
@@ -38,6 +41,21 @@ def main():
     commands.add_parser('record').add_argument('operation_id')
     args = parser.parse_args()
     bridge = PhoneCalendar(args.data)
+    if args.command == 'bind':
+        binding = {'calendar_id': 'primary', 'marker': MARKER, 'connector_enabled': True}
+        bridge.data.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=bridge.data) as draft_dir:
+            pending = Path(draft_dir)/'binding.json'
+            pending.write_text(json.dumps(binding), encoding='utf-8')
+            try:
+                if os.name == 'nt':
+                    pending.rename(bridge.bind_path)
+                else:
+                    os.link(pending, bridge.bind_path)
+            except FileExistsError:
+                if bridge._bind() is None:
+                    raise PhoneCalendarError('기존 캘린더 연결 파일을 확인하세요.') from None
+        return {'binding': 'primary', 'mode': bridge.status()['mode'], 'google_request_sent': False}
     if args.command == 'pending':
         return {'mode':bridge.status()['mode'],'operations':[
             {'operation_id':r['operation_id'],'status':r['status']} for r in bridge._rows()

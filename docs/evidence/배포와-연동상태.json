@@ -1,0 +1,18 @@
+{
+  "checked_at_kst": "2026-11-30",
+  "public_url": "https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site",
+  "published_version": 2,
+  "publication_status": "succeeded",
+  "audience": "public",
+  "source_commit": "a918357e332b97aa40449582e9ad44ff16512a19",
+  "release_archive_sha256": "sha256:07c3e4ef1804e5371eb56a29a966981c43cddd99e8779234dcc0916ffa386e3e",
+  "sites_archive_content_hash": "sha256:3e2af3f3065fb6084e5ebbf63fc114d6131e6ff4f9e3e423908b2265a2af802c",
+  "public_worker_tests_passed": 23,
+  "film_path": "/media/ax-office-demo.mp4",
+  "film_seconds": 73.4,
+  "film_sha256": "33482fb4688d869aaa911f0dc8d1e87ef0aacf581af06dffb298271e9fa6bcb2",
+  "production_film_test": "영상-공개검증.json",
+  "film_capture_test": "영상-촬영검증.json",
+  "public_browser_results": "public.json",
+  "korean_audio_playback": "public-audio.json"
+}

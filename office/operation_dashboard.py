@@ -12,14 +12,15 @@ from phone_calendar import PhoneCalendarError
 from vonage_voice import VoiceError
 
 ROOT = Path(__file__).resolve().parent
-EVIDENCE = ROOT.parent / 'AX-사이트-검증'
+DOCS = ROOT.parent / 'docs'
+EVIDENCE = DOCS / 'evidence'
 KST = timezone(timedelta(hours=9))
 TERMINAL = {'completed', 'busy', 'cancelled', 'failed', 'rejected', 'timeout', 'unanswered'}
 PUBLIC_URL = 'https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site'
 FILES = {
     '/status/style.css': (ROOT/'static'/'status.css', 'text/css; charset=utf-8'),
-    '/status/phone.webp': (ROOT.parent/'AX-Studio'/'hero.webp', 'image/webp'),
-    '/status/design': (ROOT.parent/'AX-사이트-설계와-배포.md', 'text/plain; charset=utf-8'),
+    '/status/phone.webp': (ROOT.parent/'studio'/'hero.webp', 'image/webp'),
+    '/status/design': (DOCS/'설계와-배포.md', 'text/plain; charset=utf-8'),
     '/status/phone-guide': (ROOT/'Vonage 전화 연결.md', 'text/plain; charset=utf-8'),
     '/status/verification': (EVIDENCE/'public.json', 'application/json; charset=utf-8'),
     '/status/desktop': (EVIDENCE/'public-desktop-review.png', 'image/png'),
@@ -157,7 +158,7 @@ def next_action(s, connector, draft):
         return '업무 전화의 결과를 기다립니다.', '통화에서 가능한 날짜와 시간을 한국어로 말하고, 비서가 읽는 후보를 확인해 주세요.'
     if not s['line']:
         pending = '회선 인증을 완료하세요.' if draft else '회선을 인증하고 전화를 받을 번호를 입력하세요.'
-        return '첫 업무 전화 연결을 준비 중입니다.', pending + (' Google은 연결된 Codex 계정으로 승인 건을 처리할 수 있습니다.' if connector else '')
+        return '첫 업무 전화 연결을 준비 중입니다.', pending + (' 일정 승인 후 Codex에서 연결한 Google 계정으로 반영하세요.' if connector else '')
     if draft:
         return '첫 업무 전화를 시작할 수 있습니다.', '수신번호가 입력되었습니다. 전화에서 비서와 일시를 조율한 뒤 일정 등록을 승인할 수 있습니다.'
     return '전화를 받을 번호를 입력해 주세요.', '번호를 입력하면 업무용 회선으로 첫 통화를 진행할 수 있습니다.'
@@ -178,9 +179,10 @@ def labels_for_release(record, qa, sound):
 
 def dashboard(office):
     release = read_json(EVIDENCE/'배포와-연동상태.json')
-    connector = bool(release.get('google_connector_metadata_read') and release.get('google_connector_writable_calendar'))
     try:
         snapshot = live_state(office)
+        calendar = office.phone_calendar.status() if office.phone_calendar else {}
+        connector = calendar.get('ready') is True and calendar.get('mode') == 'codex_connector_after_approval'
         rows = phase_rows(snapshot)
         draft = False
         if office.use_saved_phone:
