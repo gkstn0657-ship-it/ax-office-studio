@@ -69,6 +69,7 @@ class BusinessDesk:
     def __init__(self, office, use_saved):
         self.office = office
         self.service = None
+        self.account_mode = None
         self.operator = getpass.getuser()
         self.secret = ''
         self.tunnel = None
@@ -81,6 +82,7 @@ class BusinessDesk:
             self.secret = env.get('AX_VOICE_OPERATOR_TOKEN', '')
             if config.enabled and len(self.secret) >= 16:
                 config.validate(outbound=True)
+                self.account_mode = config.account_mode
                 self.service = VonageVoice(config, str(office.data/'business-calls.sqlite3'),
                     office.dialogues[next(iter(office.dialogues))].interpret, dialogue_info=self.information)
                 if env.get('VONAGE_PUBLIC_BASE_URL','').strip().lower() == 'auto':
@@ -131,6 +133,7 @@ class BusinessDesk:
                     raise ValueError('Windows에 직접 지정한 본인 테스트 수신번호와 요청 원본을 확인하세요.')
                 options['calendar_test_from'] = release
             if self.tunnel:
+                self.service.config.caller_for(destination, owner_calendar_test='calendar_test_from' in options)
                 with self.tunnel_lock:
                     origin = self.tunnel.start_callback_only()
                     self.service.config = replace(self.service.config, public_base_url=origin)

@@ -19,13 +19,13 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import app
 from phone_calendar import PhoneCalendar, MARKER, KST
-from vonage_voice import VoiceSecurityError
+from vonage_voice import VonageConfig, VoiceSecurityError
 
 
 class ProviderDouble:
@@ -203,6 +203,25 @@ class BusinessHTTPContracts(unittest.TestCase):
             with patch('call_intake._load',return_value=changed):
                 self.assertEqual(self.http('/api/business-dial',draft)[0],400)
         self.assertEqual(self.provider.dispatches,[])
+
+    def test_trial_line_checks_private_request_and_profile_number_before_callback_tunnel(self):
+        draft = self.owner_draft()
+        self.provider.config = VonageConfig(account_mode='trial', trial_registered_number=draft['destination'])
+        tunnel = Mock()
+        self.office.business.tunnel = tunnel
+        tunnel.start_callback_only.return_value = 'https://fixture.example.com'
+        changed = {**draft, 'destination': '+821099998888'}
+        for body in ({**draft, 'owner_calendar_test': False}, changed):
+            with self.subTest(body=body), patch('call_intake._load', return_value=body):
+                status, _, _ = self.http('/api/business-dial', {**body, 'order': self.order, 'mode': 'local'})
+                self.assertEqual(status, 400)
+        tunnel.start_callback_only.assert_not_called()
+        self.assertEqual(self.provider.dispatches, [])
+        with patch('call_intake._load', return_value=draft):
+            status, _, _ = self.http('/api/business-dial', {**draft, 'order': self.order, 'mode': 'local'})
+        self.assertEqual(status, 200)
+        tunnel.start_callback_only.assert_called_once_with()
+        self.assertEqual(self.provider.dispatches[0]['calendar_test_from'], draft['release'])
 
     def test_only_private_owner_call_with_second_decision_creates_one_approved_outbox(self):
         self.bridge.google=None

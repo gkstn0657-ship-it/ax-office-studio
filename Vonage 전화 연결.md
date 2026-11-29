@@ -10,11 +10,15 @@
 
 `AX Office 실행.cmd`로 이 폴더의 로컬 콘솔을 열고, `전화 연결.cmd`로 **AX Office · Vonage 업무 회선** 설정창을 엽니다. 설정창은 현재 Windows 계정의 DPAPI로 `%LOCALAPPDATA%\AXOffice\vonage-settings.dpapi`에 암호화해 저장합니다. 개인키는 파일 선택으로 지정하며 인증값을 채팅에 입력할 필요가 없습니다. 저장 후 콘솔을 새로고침하면 설정 파일 변경을 읽습니다. 인증값과 개인키를 Git이나 공개 사이트에 넣지 않습니다.
 
-필수 입력은 Voice Application ID, API Key, **Signature Secret**, 해당 Application 개인키 파일, 운영자 암호(16자 이상)입니다. 콜백 주소는 기본 **`auto`**, 발신 대상 국가번호는 기본 **`82`**로 두고 시험할 수 있습니다. 실제 발신 가능한 번호가 해당 Application에 배정되어 있어야 하며 계정에서도 한국 발신이 허용되어야 합니다. 허용 국가번호 입력은 로컬 제한이며 통신사의 국가별 발신 권한을 대신하지 않습니다.
+필수 입력은 Voice Application ID, API Key, **Signature Secret**, 해당 Application 개인키 파일, 운영자 암호(16자 이상)입니다. 콜백 주소의 기본값은 **`auto`**, 발신 대상 국가번호의 기본값은 **`82`**입니다. 사업체에 전화하는 운영 회선에는 발신 번호를 Voice Application에 배정하고 계정에서 한국 발신 가능 여부와 요금을 확인하세요.
+
+Vonage 대시보드에서 아직 충전하지 않은 체험 계정임을 확인했다면 **전화 연결.cmd**에서 체험 계정 확인란을 선택하고 **Vonage 가입 때 등록한 본인 번호**를 저장하세요. 공식 체험 통화는 Voice API의 발신번호 `123456789`를 사용합니다. 한국 수신 가능 여부, 잔여 체험 크레딧과 적용 요금은 해당 계정에서 확인해야 합니다. [Vonage 공식 체험 통화 안내](https://developer.vonage.com/en/voice/voice-api/getting-started?lang=using-dashboard)
+
+**테스트 수신번호 입력.cmd**에서 같은 번호로 이번 검증 건을 신청하세요. 한국어 통화에서 제안 시각을 확인한 뒤 별도로 “일정 등록을 승인합니다”라고 답하면 해당 건의 비공개 Google 테스트 일정에 승인을 적용할 수 있습니다. 용도가 다른 업무 요청이나 다른 수신번호는 로컬에서 거절됩니다.
 
 `auto`는 이미 설치한 공식 cloudflared로 **콜백 전용 127.0.0.1:8766**에 연결하는 임시 HTTPS 주소를 첫 발신 시 준비합니다. 별도 도메인·Cloudflare 로그인은 필요하지 않습니다. 운영 화면 8765와 실발신 API는 이 터널에 연결하지 않습니다. 임시 주소는 시험용이며 앱 종료 시 이 앱이 시작한 릴레이만 종료합니다. 주소가 바뀌고 가동 시간 보장이 없으므로 장기간 운영에는 소유한 안정적인 HTTPS 콜백 origin을 지정해야 합니다. cloudflared가 없거나 현재 사용자에게 실행 권한이 없으면 자동 연결은 준비되지 않습니다. [공식 Quick Tunnel 안내](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
-설정이 준비되면 콘솔의 **업체에 업무 전화**에서 이번 업무의 업체·담당자, 실제 수신번호 한 개, 통화 안건을 입력합니다. 설정창에서 정한 운영자 암호를 입력하고 해당 상대·번호를 직접 확인한 뒤 **지정한 담당자에게 전화**를 누릅니다. 계정 설정 저장만으로는 발신하지 않습니다. 상대가 확인한 일정은 통화 기록에서 가져오며, 일정·비용 실행은 변경 승인 화면에서 다시 승인합니다.
+운영 회선이 준비되면 콘솔의 **업체에 업무 전화**에서 이번 업무의 업체·담당자, 실제 수신번호 한 개, 통화 안건을 입력합니다. 설정창에서 정한 운영자 암호를 입력하고 해당 상대·번호를 직접 확인한 뒤 **지정한 담당자에게 전화**를 누릅니다. 계정 설정 저장만으로는 발신하지 않습니다. 상대가 확인한 일정은 통화 기록에서 가져오며, 일정·비용 실행은 변경 승인 화면에서 다시 승인합니다.
 
 환경변수로 실행하는 경우에는 다음을 지정합니다.
 
@@ -27,9 +31,11 @@
 | `VONAGE_PRIVATE_KEY_FILE` | 프로젝트 밖에 보관한 해당 애플리케이션 RSA PEM 경로, 2048비트 이상 |
 | `VONAGE_PUBLIC_BASE_URL` | 기본 `auto`, 또는 전용 콜백을 받을 공개 HTTPS origin(경로·query 제외, 443) |
 | `VONAGE_ALLOWED_COUNTRY_CODES` | 쉼표 구분 국가번호, 기본 `82` |
+| `VONAGE_ACCOUNT_MODE` | `application`은 운영 회선(기존 설정의 기본값), `trial`은 충전 전 가입자 본인 검증 전용 |
+| `VONAGE_TRIAL_REGISTERED_NUMBER` | 체험 회선에서만 필수. 가입 때 등록한 번호 한 개를 `+국가번호` 국제 형식으로 지정 |
 | `AX_VOICE_OPERATOR_TOKEN` | 로컬 서버가 `X-AX-Operator`와 상수 시간 비교할 운영자 인증값 |
 
-RSA 서명에는 `cryptography`가 필요합니다. 기존 애플리케이션에 발신 가능한 Vonage 번호가 배정되어 있어야 합니다. API 요청은 `random_from_number: true`로 그 애플리케이션에 이미 배정된 번호만 선택합니다. 임의 발신번호를 가장하지 않으며 번호 구매·계정 생성은 자동 실행하지 않습니다. 애플리케이션의 **Use signed webhooks**를 켭니다. 신규 Voice 애플리케이션은 기본으로 활성화되지만 기존 것은 콘솔 확인이 필요합니다. [공식 인증 안내](https://developer.vonage.com/en/getting-started/concepts/authentication), [공식 서명 콜백 안내](https://developer.vonage.com/en/getting-started/concepts/webhooks)
+RSA 서명에는 `cryptography`가 필요합니다. 운영 회선의 API 요청은 `random_from_number: true`로 그 애플리케이션에 배정된 발신 번호를 선택합니다. 두 회선 유형 모두 애플리케이션에서 **Use signed webhooks**를 켭니다. 신규 Voice 애플리케이션은 기본으로 활성화되지만 기존 설정은 콘솔에서 확인하세요. [공식 인증 안내](https://developer.vonage.com/en/getting-started/concepts/authentication), [공식 서명 콜백 안내](https://developer.vonage.com/en/getting-started/concepts/webhooks)
 
 공개 HTTPS에는 `/voice/vonage/input`, `/voice/vonage/event`의 POST만 전달합니다. 운영 화면과 발신 API는 공개하지 않습니다. 콜백은 JSON을 다시 직렬화하기 전 **수신한 원시 bytes**, Authorization 헤더, query를 `webhook()`에 전달해야 합니다.
 

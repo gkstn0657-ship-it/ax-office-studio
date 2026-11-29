@@ -84,6 +84,20 @@ class PrivateIntakeTests(unittest.TestCase):
         intake.designate('+12025550124',intake.CONTACT,intake.AGENDA,True)
         self.assertFalse(self.line.calls)
 
+    def test_wrong_trial_number_can_be_corrected_before_dispatch_is_reserved(self):
+        self.save()
+        state = self.line.state()
+        state['integrations']['business_voice_mode'] = 'trial'
+        profile = {'VONAGE_TRIAL_REGISTERED_NUMBER': '+12025550124'}
+        with patch.object(self.line, 'state', return_value=state), patch.object(intake, 'saved_settings', return_value=profile):
+            with self.assertRaises(intake.IntakeError):
+                intake.dispatch(self.line)
+            self.assertFalse(intake.status()['dispatch_attempted'])
+            self.assertEqual(self.line.calls, [])
+            intake.designate('+12025550124', intake.CONTACT, intake.AGENDA, True)
+            self.assertEqual(intake.dispatch(self.line)['dispatch_status'], 'submitted')
+        self.assertEqual(len(self.line.calls), 1)
+
     def test_dispatch_reuses_id_and_collect_cannot_approve(self):
         self.save();self.line.lost=True
         with self.assertRaises(OSError):intake.dispatch(self.line)

@@ -12,6 +12,7 @@
     unanswered:'응답 없음',ringing:'연결 중',answered:'통화 연결',cancelled:'취소됨',ended:'통화 종료'};
   function refresh(packet) {
     const ready = packet.integrations.business_voice && (local() || packet.integrations.google);
+    const trial = packet.integrations.business_voice_mode === 'trial';
     const newContext = [el('order').value, el('mode').value,
       local() ? packet.state.project.release_after : packet.live?.op].join('/');
     if (context !== newContext) {
@@ -21,10 +22,15 @@
       context = newContext;
       el('contactOkay').checked = false;
     }
-    el('businessDial').disabled = !ready || sending;
+    el('businessDial').disabled = !ready || trial || sending;
     el('recentCalls').disabled = !ready;
-    el('lineState').textContent = ready ? '이번 건에 입력한 번호 한 곳으로 발신합니다.' :
-      '운영 회선 연결 대기 · AX Office의 전화 연결.cmd에서 계정을 설정한 뒤 이 창으로 돌아오세요.';
+    if (!ready) {
+      el('lineState').textContent = '회선 연결 대기 · AX Office의 전화 연결.cmd에서 계정을 설정한 뒤 이 창으로 돌아오세요.';
+    } else if (trial) {
+      el('lineState').textContent = '체험 회선 · Windows의 테스트 수신번호 입력 창에서 Vonage 가입 때 등록한 본인 번호로 검증 통화를 신청하세요.';
+    } else {
+      el('lineState').textContent = '이번 건에 입력한 번호 한 곳으로 발신합니다.';
+    }
   }
   async function request(action, data = {}) {
     const auth = el('opSecret').value;
@@ -66,7 +72,7 @@
   }
   form.onsubmit = async e => {
     e.preventDefault();
-    if (sending) return;
+    if (el('businessDial').disabled) return;
     const args = {contact:el('contactName').value.trim(),destination:el('contactNumber').value.trim(),
       agenda:el('callAgenda').value.trim(),contact_authorized:el('contactOkay').checked};
     const signature = JSON.stringify([context,args]);

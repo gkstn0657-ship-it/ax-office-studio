@@ -31,7 +31,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 import uuid
 
 KST = timezone(timedelta(hours=9))
-E164 = re.compile(r"\+[1-9]\d{7,14}\Z")
+E164 = re.compile(r"\+[1-9][0-9]{7,14}\Z")
 ROOT = Path(__file__).resolve().parent
 
 
@@ -94,6 +94,8 @@ class VonageConfig:
     max_call_seconds: int = 180
     max_turns: int = 20
     allowed_country_codes: tuple[str, ...] = ("82",)
+    account_mode: str = "application"
+    trial_registered_number: str = field(default="", repr=False)
 
     @classmethod
     def from_env(cls, env=None):
@@ -104,6 +106,8 @@ class VonageConfig:
                    private_key_file=env.get("VONAGE_PRIVATE_KEY_FILE", "").strip(),
                    public_base_url=env.get("VONAGE_PUBLIC_BASE_URL", "").strip().rstrip("/"),
                    enabled=env.get("VONAGE_VOICE_ENABLED") == "1",
+                   account_mode=env.get("VONAGE_ACCOUNT_MODE", "application").strip(),
+                   trial_registered_number=env.get("VONAGE_TRIAL_REGISTERED_NUMBER", "").strip(),
                    allowed_country_codes=tuple(dict.fromkeys(x.strip() for x in env.get("VONAGE_ALLOWED_COUNTRY_CODES", "82").split(",") if x.strip())))
 
     def validate(self, *, outbound=False):
@@ -139,11 +143,31 @@ class VonageConfig:
             raise VoiceError("발신 횟수·통화 시간·대화 차례 제한을 확인하세요.")
         if not self.allowed_country_codes or any(not re.fullmatch(r"[1-9]\d{0,2}", x) for x in self.allowed_country_codes):
             raise VoiceError("허용한 국가번호를 설정하세요.")
+        if self.account_mode not in ("application", "trial"):
+            raise VoiceError("Vonage 계정의 회선 유형을 확인하세요.")
+        if self.account_mode == "trial" and not self.allows_number(self.trial_registered_number):
+            raise VoiceError("가입할 때 등록한 본인 번호를 허용 국가의 +국가번호 형식으로 지정하세요.")
+
+    def allows_number(self, value):
+        return (isinstance(value, str) and bool(E164.fullmatch(value)) and not value.startswith("+820")
+                and any(value[1:].startswith(code) for code in self.allowed_country_codes))
+
+    def caller_for(self, destination, *, owner_calendar_test):
+        if not self.allows_number(destination):
+            raise VoiceError("허용 국가의 수신 번호 하나를 국제 E.164 형식으로 지정하세요.")
+        if self.account_mode == "application":
+            return {"random_from_number": True}
+        if (self.account_mode != "trial" or owner_calendar_test is not True
+                or self.trial_registered_number != destination):
+            raise VoiceSecurityError("체험 회선은 Vonage 가입 시 등록한 본인 번호의 일정 승인 테스트 전용입니다.")
+        return {"from": {"type": "phone", "number": "123456789"}}
 
     def readiness(self):
         names = {"VONAGE_APPLICATION_ID": self.application_id, "VONAGE_API_KEY": self.api_key,
                  "VONAGE_SIGNATURE_SECRET": self.signature_secret, "VONAGE_PRIVATE_KEY_FILE": self.private_key_file,
                  "VONAGE_PUBLIC_BASE_URL": self.public_base_url}
+        if self.account_mode == "trial":
+            names["VONAGE_TRIAL_REGISTERED_NUMBER"] = self.trial_registered_number
         try:
             self.validate()
             configured = True
@@ -151,7 +175,8 @@ class VonageConfig:
             configured = False
         return {"provider": "vonage", "configured": configured, "enabled": self.enabled,
                 "missing_fields": [key for key, value in names.items() if not value],
-                "live_pstn_verified": False, "caller_selection": "existing_application_assigned_numbers",
+                "live_pstn_verified": False, "account_mode": self.account_mode,
+                "caller_selection": "signup_number_test" if self.account_mode == "trial" else "existing_application_assigned_numbers",
                 "caller_id_display_guaranteed": False}
 
     def status(self):
@@ -317,10 +342,7 @@ class VonageVoice:
         for value in (task_id, request_id):
             if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value):
                 raise VoiceError("업무 또는 요청 식별자가 올바르지 않습니다.")
-        if (not isinstance(destination_e164, str) or not E164.fullmatch(destination_e164)
-                or not any(destination_e164[1:].startswith(code) for code in self.config.allowed_country_codes)
-                or destination_e164.startswith("+820")):
-            raise VoiceError("허용 국가의 수신 번호 하나를 국제 E.164 형식으로 지정하세요.")
+        caller = self.config.caller_for(destination_e164, owner_calendar_test=calendar_test_from is not None)
         if not isinstance(agenda, str) or len(agenda) > 1500:
             raise VoiceError("통화 안건은 1500자 이내로 입력하세요.")
         if calendar_test_from is not None:
@@ -357,7 +379,7 @@ class VonageVoice:
                 day=datetime.fromisoformat(calendar_test_from)
                 greeting=f"안녕하세요. AX 인공지능 일정 비서입니다. 본인이 신청한 구글 캘린더 연동 시험 전화입니다. {day.month}월 {day.day}일 이후 가능한 날짜와 시간을 말씀해 주세요. 시간을 다시 확인한 뒤, 비공개 검증 일정 등록을 별도로 여쭙겠습니다."
             payload = {"to": [{"type": "phone", "number": destination_e164[1:]}],
-                       "random_from_number": True, "event_url": [self._url("event", row)],
+                       **caller, "event_url": [self._url("event", row)],
                        "event_method": "POST", "length_timer": self.config.max_call_seconds,
                        "ringing_timer": 25, "machine_detection": "hangup",
                        "ncco": self._ncco(greeting, row, 0)}

@@ -129,10 +129,16 @@ def dispatch(console):
     if not state['integrations'].get('business_voice'):
         raise IntakeError('Vonage 업무 회선 연결을 완료하세요.')
     release = date.fromisoformat(state['state']['project']['release_after']).isoformat()
+    trial = state['integrations'].get('business_voice_mode') == 'trial'
+    if trial:
+        registered = saved_settings().get('VONAGE_TRIAL_REGISTERED_NUMBER',
+                                          os.getenv('VONAGE_TRIAL_REGISTERED_NUMBER', '')).strip()
     def reserve(draft):
         if (draft.get('contact_authorized') is not True or draft.get('owner_calendar_test') is not True
                 or draft.get('release', release) != release):
             raise IntakeError('원래 의뢰한 통화 건과 현재 출시일이 일치하는지 확인하세요.')
+        if trial and not draft.get('release') and (not registered or draft.get('destination') != registered):
+            raise IntakeError('테스트 수신번호 입력 창에서 Vonage 가입 때 등록한 본인 번호를 지정하세요.')
         return {**draft, 'release':release}
     draft = _update(reserve)
     if draft.get('dispatch_status'):

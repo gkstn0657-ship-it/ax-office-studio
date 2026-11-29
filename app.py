@@ -156,7 +156,8 @@ class Office:
         calendar=self.phone_calendar.status() if self.phone_calendar is not None and order==ORDERS[0] else {}
         _,command=self.confirmed_phone_command(order) if calendar.get('ready') else (None,None)
         return {'state':self.engines[order].state(),'audit':self.engines[order].audit(15),
-                'integrations':{'phone':self.phone is not None,'business_voice':self.business.service is not None,'google':self.live is not None,
+                'integrations':{'phone':self.phone is not None,'business_voice':self.business.service is not None,
+                    'business_voice_mode':self.business.account_mode,'google':self.live is not None,
                     'model':self.dialogues[order].model_status(),'errors':self.config_errors},
                 'phone_calendar':{**calendar,'command_id':command['id'] if command else None},
                 'live':self.live.status() if self.live else None}

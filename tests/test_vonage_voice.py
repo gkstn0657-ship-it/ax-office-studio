@@ -252,6 +252,51 @@ class VonageTests(unittest.TestCase):
         self.assertNotIn("from", payloads[1])  # No invented 02/010 caller identity.
         self.assertNotEqual(first_id, second["call_id"])
 
+    def test_trial_configuration_requires_registered_international_number(self):
+        env = {"VONAGE_ACCOUNT_MODE": "trial", "VONAGE_TRIAL_REGISTERED_NUMBER": DEST}
+        self.assertEqual(voice.VonageConfig.from_env(env).trial_registered_number, DEST)
+        self.assertEqual(voice.VonageConfig.from_env({}).account_mode, "application")
+        trial = replace(self.config, account_mode="trial", trial_registered_number=DEST)
+        self.assertTrue(trial.status()["configured"])
+        self.assertEqual(trial.status()["caller_selection"], "signup_number_test")
+        self.assertNotIn(DEST, repr(trial))
+        self.assertNotIn(DEST, json.dumps(trial.status()))
+        for invalid in ("", "01012345678", "+12025550101", "+8201012345678", "+8210１２３４５６７８", DEST + "," + DEST):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(replace(trial, trial_registered_number=invalid).status()["configured"])
+        self.assertIn("VONAGE_TRIAL_REGISTERED_NUMBER", replace(trial, trial_registered_number="").status()["missing_fields"])
+        self.assertNotIn("VONAGE_TRIAL_REGISTERED_NUMBER", self.config.status()["missing_fields"])
+        self.assertFalse(replace(trial, account_mode="typo").status()["configured"])
+
+    def test_trial_rejects_general_calls_and_changed_recipient_before_dispatch(self):
+        self.service.config = replace(self.config, account_mode="trial", trial_registered_number=DEST)
+        with self.assertRaises(voice.VoiceSecurityError):
+            self.start(destination=DEST)
+        for number in ("+82212345678", DEST + "," + DEST, "+12025550101"):
+            with self.subTest(number=number), self.assertRaises(voice.VoiceError):
+                self.service.start("owner-job", number, operator_id="operator:1", request_id="owner-req",
+                                   contact_authorized=True, explicit_request=True, calendar_test_from="2026-01-01")
+        with self.service._db() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM vonage_calls").fetchone()[0], 0)
+        self.assertEqual(self.requests, [])
+
+    def test_trial_owner_uses_only_documented_caller_and_separate_calendar_approval(self):
+        self.service.config = replace(self.config, account_mode="trial", trial_registered_number=DEST)
+        receipt = self.start_calendar_fixture(injected=True)
+        self.assertEqual(self.start_calendar_fixture(injected=True)["call_id"], receipt["call_id"])
+        payload = json.loads(self.requests[0].data)
+        self.assertEqual(payload["from"], {"type": "phone", "number": "123456789"})
+        self.assertEqual(payload["to"], [{"type": "phone", "number": DEST[1:]}])
+        self.assertNotIn("random_from_number", payload)
+        review = self.calendar_review()
+        reprompt = self.callback("input", self.input_query(review), text="네")
+        self.assertIsNone(self.service.result("owner-job"))
+        self.callback("input", self.input_query(reprompt), text="일정 등록을 승인합니다")
+        self.assertEqual(self.service.result("owner-job")["call_id"], receipt["call_id"])
+        with self.assertRaises(voice.VoiceSecurityError):
+            self.service.verify_result(receipt["call_id"], "owner-job")
+        self.assertEqual(len(self.requests), 1)
+
     def test_invalid_or_disallowed_destination_rejected_before_http(self):
         for number in ("01012345678", "+820212345678", "+821012345678,+82212345678", "+12025550101", "sip:a@example.com"):
             with self.subTest(number=number), self.assertRaises(voice.VoiceError):
