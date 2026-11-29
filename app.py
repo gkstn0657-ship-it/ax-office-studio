@@ -264,7 +264,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.callbacks and self.path=='/voice/vonage/health':
             return self.reply(200,'{"service":"ax-vonage-callback","version":1}','application/json')
         if self.server.callbacks and self.local_host() and self.path=='/phone/readiness':
-            return self.reply(200,'{"app":"AX Office","callback_only":true}','application/json')
+            return self.reply(200,json.dumps({'app':'AX Office','callback_only':True,
+                              'instance':hashlib.sha256(str(ROOT).encode()).hexdigest()}),'application/json')
         if self.server.callbacks or not self.local_host():
             return self.reply(403,'','text/plain')
         path=urllib.parse.urlsplit(self.path)
@@ -347,16 +348,20 @@ def server(port,office,callbacks=False):
 
 
 if __name__=='__main__':
+    from phone_setup import loopback_port
     parser=argparse.ArgumentParser()
-    parser.add_argument('--port',type=int,default=8765)
+    parser.add_argument('--port',type=loopback_port,default=os.getenv('AX_CONSOLE_PORT','8765'))
     parser.add_argument('--open',action='store_true')
     parser.add_argument('--data',type=Path,default=ROOT/'data')
     args=parser.parse_args()
+    callback_port=loopback_port(os.getenv('AX_CALLBACK_PORT','8766'))
     production=args.data.resolve()==(ROOT/'data').resolve()
     office=Office(args.data,use_saved_phone=production)
+    if (production or office.phone or office.business.service) and args.port==callback_port:
+        parser.error('운영 콘솔과 전화 콜백에 서로 다른 로컬 포트를 지정하세요.')
     console=server(args.port,office)
     if production or office.phone or office.business.service:
-        webhook=server(int(os.getenv('AX_CALLBACK_PORT','8766')),office,True)
+        webhook=server(callback_port,office,True)
         threading.Thread(target=webhook.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{console.server_port}'
     print(url,flush=True)

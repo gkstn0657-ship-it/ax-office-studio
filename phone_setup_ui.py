@@ -92,7 +92,7 @@ def main():
     def started(url):
         fields["PUBLIC_HTTPS_BASE_URL"].set(url)
         save()
-        status.set("8766 전화 콜백만 임시 연결했습니다. 통화 중에는 이 창을 유지하세요. 이 연결로는 운영 화면을 열 수 없습니다.")
+        status.set(f"로컬 포트 {tunnel.port}의 전화 콜백을 임시 연결했습니다. 통화 중에는 이 창을 유지하세요.")
 
     def start_tunnel():
         snapshot, approved = values(), consent.get()

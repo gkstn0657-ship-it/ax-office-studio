@@ -126,10 +126,10 @@ class SetupTests(unittest.TestCase):
         class Response(io.BytesIO):
             def __enter__(self): return self
             def __exit__(self, *args): self.close()
-        with patch.object(setup, "urlopen", return_value=Response(b'{"app":"AX Office","callback_only":true}')) as opened:
+        with patch.object(setup, "_callback_open", return_value=Response(b'{"app":"AX Office","callback_only":true}')) as opened:
             self.assertTrue(setup.callback_listener_ready())
         self.assertEqual(opened.call_args.args[0], "http://127.0.0.1:8766/phone/readiness")
-        with patch.object(setup, "urlopen", return_value=Response(b'{"app":"other","callback_only":true}')):
+        with patch.object(setup, "_callback_open", return_value=Response(b'{"app":"other","callback_only":true}')):
             self.assertFalse(setup.callback_listener_ready())
 
     def test_tunnel_cannot_start_without_credentials_consent_and_callback(self):

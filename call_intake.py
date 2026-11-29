@@ -13,7 +13,7 @@ import sqlite3
 import uuid
 
 from business_desk import international_number, saved_settings
-from phone_setup import _dpapi
+from phone_setup import _dpapi, loopback_port
 from vonage_voice import E164
 
 
@@ -96,10 +96,13 @@ def status():
 
 
 class Console:
+    def __init__(self):
+        self.port = loopback_port(os.getenv('AX_CONSOLE_PORT', '8765'))
+
     def _request(self, route, payload=None, headers=None):
         # Direct loopback only. No proxy, redirect handling, URL overrides or
         # forwarding of an operator secret to a provider or browser.
-        with closing(http.client.HTTPConnection('127.0.0.1', 8765, timeout=75)) as connection:
+        with closing(http.client.HTTPConnection('127.0.0.1', self.port, timeout=75)) as connection:
             content = json.dumps(payload).encode() if payload is not None else None
             connection.request('GET' if content is None else 'POST', route, body=content, headers=headers or {})
             response = connection.getresponse()
@@ -119,7 +122,7 @@ class Console:
         secret = saved_settings().get('AX_VOICE_OPERATOR_TOKEN') or os.getenv('AX_VOICE_OPERATOR_TOKEN','')
         if not match or len(secret) < 16:
             raise IntakeError('로컬 운영자의 Vonage 회선 연결을 완료하세요.')
-        headers = {'Content-Type':'application/json', 'Origin':'http://127.0.0.1:8765',
+        headers = {'Content-Type':'application/json', 'Origin':f'http://127.0.0.1:{self.port}',
                    'X-AX-Token':match.group(1).decode(), 'X-AX-Operator':base64.b64encode(secret.encode()).decode()}
         return json.loads(self._request('/api/business-'+action, {'order':ORDER,'mode':'local',**fields}, headers))['result']
 

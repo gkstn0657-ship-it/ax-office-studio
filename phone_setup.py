@@ -13,6 +13,7 @@ import base64
 import ctypes
 from ctypes import wintypes
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ import subprocess
 import threading
 import urllib.error
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
 
 from phone import E164, PhoneConfig, PhoneConfigurationError
 
@@ -246,18 +247,31 @@ def owned_voice_numbers(account_sid, auth_token, *, transport=None) -> list[str]
     raise SetupError("번호가 많아 자동 선택을 완료하지 못했습니다. 콘솔에서 기존 발신 번호를 확인하세요.")
 
 
-def callback_listener_ready() -> bool:
+def loopback_port(value) -> int:
+    if not re.fullmatch(r'[0-9]{1,5}', str(value)) or not 1 <= int(value) <= 65535:
+        raise ValueError('로컬 TCP 포트 번호를 1~65535로 지정하세요.')
+    return int(value)
+
+
+_callback_open = build_opener(ProxyHandler({}), _NoRedirect()).open
+
+
+def callback_listener_ready(port=None) -> bool:
     try:
-        with urlopen("http://127.0.0.1:8766/phone/readiness", timeout=2) as response:
+        port = loopback_port(os.getenv('AX_CALLBACK_PORT', '8766') if port is None else port)
+        with _callback_open(f"http://127.0.0.1:{port}/phone/readiness", timeout=2) as response:
             body = json.loads(response.read(4096))
-        return body.get("app") == "AX Office" and body.get("callback_only") is True
+        legacy_default = port == 8766 and 'instance' not in body
+        same_project = body.get('instance') == hashlib.sha256(str(ROOT).encode()).hexdigest()
+        return body.get("app") == "AX Office" and body.get("callback_only") is True and (same_project or legacy_default)
     except Exception:
         return False
 
 
 class PhoneTunnel:
-    """Only an already-installed cloudflared, only the callback listener 8766."""
+    """Only an already-installed cloudflared, only the loopback callback listener."""
     def __init__(self):
+        self.port = loopback_port(os.getenv('AX_CALLBACK_PORT', '8766'))
         self.executable = shutil.which("cloudflared")
         if not self.executable and os.environ.get("LOCALAPPDATA"):
             installed = (Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "WinGet" / "Packages" /
@@ -283,7 +297,7 @@ class PhoneTunnel:
     def start_callback_only(self):
         if not self.executable:
             raise SetupError("기존에 설치한 cloudflared가 없습니다. 공개 HTTPS 주소를 직접 입력할 수 있습니다.")
-        if not callback_listener_ready():
+        if not callback_listener_ready(self.port):
             raise SetupError("AX Office의 전용 전화 콜백 리스너를 먼저 준비하세요.")
         with self._lock:
             if self.process and self.process.poll() is None:
@@ -293,7 +307,7 @@ class PhoneTunnel:
             ready = self._ready = threading.Event()
             self.url = None
             process = self.process = subprocess.Popen(
-                [self.executable, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8766"],
+                [self.executable, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{self.port}"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace",
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
