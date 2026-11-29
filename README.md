@@ -2,6 +2,8 @@
 
 루멘 미니 출시가 연기된 상황에서 AI 비서가 촬영팀과 일정을 조율합니다. 한국어로 비용과 날짜를 확인하고 담당자가 승인한 시간에 일정을 반영합니다. [공개 사이트](https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site) · [73초 시연](https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site/#film) · [가상 통화 체험](https://ax-studio-office-lab.dewy-squid-3972.chatgpt.site/#experience)
 
+**다른 PC에서 이어서 작업하려면 [Codex 인계 문서](docs/CODEX-HANDOFF.md)를 먼저 여세요.** 새 대화에 붙여 넣을 첫 메시지, 마지막 검증 결과, 남은 실통화 한 건의 실행·판정 절차가 들어 있습니다.
+
 | 실행할 작업 | 위치 | 확인할 결과 |
 |---|---|---|
 | 공개 웹 시뮬레이션 | `studio/` | 업체와 발주서를 고르고 대화·승인·거절한 뒤 가상 촬영 일정을 다시 읽습니다. |
