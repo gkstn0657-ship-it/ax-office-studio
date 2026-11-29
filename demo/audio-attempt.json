@@ -1,0 +1,28 @@
+{
+  "checked_at": "2026-11-29T06:31:23.2463745Z",
+  "status": "unavailable",
+  "wave_file_created": false,
+  "local_voice_enumerated": "Microsoft Heami Desktop / ko-KR / TTS_MS_KO-KR_HEAMI_11.0",
+  "attempts": [
+    {
+      "api": "System.Speech.Synthesis.SpeechSynthesizer (PowerShell 7)",
+      "result": "SelectVoice failed: No voice installed or none available with current security setting"
+    },
+    {
+      "api": "System.Speech.Synthesis.SpeechSynthesizer (Windows PowerShell 5)",
+      "result": "SelectVoice failed: NullReferenceException"
+    },
+    {
+      "api": "SAPI.SpVoice",
+      "result": "Korean voice selected but Speak failed: COM 0x80045040"
+    },
+    {
+      "api": "Windows.Media.SpeechSynthesis.SpeechSynthesizer public WinRT",
+      "result": "Constructor failed: Internal Speech Error"
+    }
+  ],
+  "registry_or_permissions_changed": false,
+  "actual_call": false,
+  "microphone_recording": false,
+  "external_service_used": false
+}

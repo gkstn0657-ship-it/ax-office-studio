@@ -1,0 +1,89 @@
+{
+  "mode": "local_text_input_demo",
+  "google_live_tested": false,
+  "real_phone_tested": false,
+  "gms_model_tested": false,
+  "checked_at": "2026-11-28T13:46:01.003Z",
+  "checks": [
+    "Release delay preserves sales demo and flags shooting",
+    "Missing time prompts a clarification",
+    "First approval updates same original local event ID",
+    "Rejection leaves prior schedule and confirmation effects unchanged",
+    "Second accepted date reuses same original local event ID",
+    "Purchase order fees remain separate: KRW 120000 and KRW 150000"
+  ],
+  "initial_event_ids": [
+    "local-45ff7e1e19fc4f5c881582d3c0be0f2a",
+    "local-9676234058db4657b370aebe00564b24"
+  ],
+  "first_proposed_at": "2026-12-21T10:00:00+09:00",
+  "second_approved_at": "2026-12-23T15:00:00+09:00",
+  "rejected_proposed_at": "2026-12-22T14:00:00+09:00",
+  "browser_errors": [],
+  "responses": [
+    {
+      "endpoint": "delay",
+      "status": "delayed",
+      "time": "2026-11-28T13:44:58.090Z"
+    },
+    {
+      "endpoint": "say",
+      "status": "agenda",
+      "time": "2026-11-28T13:45:03.258Z"
+    },
+    {
+      "endpoint": "say",
+      "status": "clarify",
+      "time": "2026-11-28T13:45:08.328Z"
+    },
+    {
+      "endpoint": "say",
+      "status": "pending",
+      "time": "2026-11-28T13:45:14.437Z"
+    },
+    {
+      "endpoint": "decide",
+      "status": "approved",
+      "time": "2026-11-28T13:45:22.501Z"
+    },
+    {
+      "endpoint": "say",
+      "status": "pending",
+      "time": "2026-11-28T13:45:29.095Z"
+    },
+    {
+      "endpoint": "decide",
+      "status": "rejected",
+      "time": "2026-11-28T13:45:35.660Z"
+    },
+    {
+      "endpoint": "say",
+      "status": "pending",
+      "time": "2026-11-28T13:45:40.722Z"
+    },
+    {
+      "endpoint": "decide",
+      "status": "approved",
+      "time": "2026-11-28T13:45:47.273Z"
+    },
+    {
+      "endpoint": "say",
+      "status": "pending",
+      "time": "2026-11-28T13:45:54.381Z"
+    }
+  ],
+  "video": {
+    "file": "office-demo.webm",
+    "mime": "video/webm;codecs=vp9",
+    "bytes": 1283670,
+    "captured_frames": 167,
+    "wall_duration_seconds": 68.338,
+    "screen": "Actual localhost AX Office UI screenshots encoded by Chrome canvas MediaRecorder; text interaction, no live Google/telephone footage",
+    "duration_seconds": 66.998,
+    "width": 1500,
+    "height": 1000,
+    "readyState": 4,
+    "sha256": "9177f72875f766fc4ffb3c3d94e13a293d6e7f00439f35c9ae4846484a877905",
+    "playback_decoded": true
+  }
+}

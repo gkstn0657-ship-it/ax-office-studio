@@ -1,0 +1,30 @@
+{
+  "checked_at": "2026-11-29T06:29:34.898Z",
+  "mode": "browser_text_input_practice",
+  "real_microphone_tested": false,
+  "real_phone_call_tested": false,
+  "google_live_tested": false,
+  "tts_tested": false,
+  "explanation": "Practice turns entered through the browser textarea. Speech and microphone services were disabled in this isolated QA browser. A separately generated Windows local TTS WAV may accompany this record.",
+  "initial_prompt": "브라우저 통화 연습입니다. 실제 전화는 걸지 않습니다. 안녕하세요. 저는 에이 엑스 오피스의 인공지능 일정 조율 도우미입니다. 테스트 전화입니다. 업무 일정도 물어보실 수 있습니다. 가능한 일정 하나를 연월일과 오전 또는 오후 시각으로 말씀해 주세요. 이 통화는 예약이나 비용 승인을 확정하지 않습니다.",
+  "info_dialogue": [
+    {
+      "question": "업무 일정 정리해줘",
+      "response": "루멘 미니 고객사 영업 시연은 12월 10일 오전 10시입니다. 루멘 미니 외주 촬영은 12월 14일 오전 10시입니다. 루멘 미니 출시은 12월 20일입니다. 가능한 날짜와 시각을 말씀하시거나 업무에 대해 더 물어보세요."
+    },
+    {
+      "question": "변경 수수료 얼마야",
+      "response": "AX-PO-1128 발주서의 촬영 변경 수수료는 120,000원입니다. 가능한 날짜와 시각을 말씀하시거나 업무에 대해 더 물어보세요."
+    }
+  ],
+  "candidate_text": "2026-12-23 오후 두 시 반 가능합니다",
+  "reconfirmation_prompt": "한국 시간 2026년 12월 23일 14시 30분으로 이해했습니다. 이 일정 후보가 맞으면 네 또는 1번, 틀리면 아니요 또는 2번으로 알려 주세요.",
+  "confirmation_text": "네",
+  "confirmation_response": "확인한 일정 후보를 기록했습니다. 담당자의 별도 승인 전에는 예약이나 비용 처리가 확정되지 않습니다. 감사합니다.",
+  "approval_status": "approved",
+  "event_id_before": "local-9572fba1da7f46f8a3468854e1ed7813",
+  "event_id_after": "local-9572fba1da7f46f8a3468854e1ed7813",
+  "proposed_at": "2026-12-23T14:30:00+09:00",
+  "retrieved_event_start": "2026-12-23T14:30:00+09:00",
+  "browser_errors": []
+}

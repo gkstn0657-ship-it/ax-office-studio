@@ -1,0 +1,272 @@
+{
+  "product": "AX Office",
+  "verified_at_kst": "2026-11-29T15:34:49.450198+09:00",
+  "scope": "Current source offline automated tests, compile, saved evidence/media checks, screenshot review, and read-only localhost API checks",
+  "tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "total": 85,
+    "passed": 85,
+    "failures": 0,
+    "errors": 0,
+    "per_module": {
+      "test_engine": 17,
+      "test_google_io": 13,
+      "test_live_flow": 10,
+      "test_office": 6,
+      "test_phone": 17,
+      "test_phone_office_questions": 14,
+      "test_practice": 8
+    },
+    "external_requests": "Fake transports and local temporary HTTP servers only; no real account side effects"
+  },
+  "compile": {
+    "command": "python -m compileall -q .",
+    "exit_code": 0,
+    "passed": true
+  },
+  "source_hashes": [
+    {
+      "file": "app.py",
+      "sha256": "6a449a95be6203d302bc8a084c2610d8320460450d092e832194fe1b054a69be"
+    },
+    {
+      "file": "AX Office 실행.cmd",
+      "sha256": "b7145bb4b6e12a0880413cd6afc40ea61f70eec84d9998acf940fc3e0a863166"
+    },
+    {
+      "file": "conversation.py",
+      "sha256": "00b22b8262d8acb9ea0ce1c983d7d29a8dcde1e41fc9e81ced0310617e589a80"
+    },
+    {
+      "file": "engine.py",
+      "sha256": "325eb66b5176c97542f9bffb37f9d78475cb533e955c4342208c00ff241faab8"
+    },
+    {
+      "file": "google_io.py",
+      "sha256": "d09083423e96a3bd9cb41b73c6264353578be07e580522d3715a656d5ff8a4da"
+    },
+    {
+      "file": "intent.py",
+      "sha256": "b580725500645a4243a46d136f0a372c61a2682a680643d4ae7178849c9b2dc5"
+    },
+    {
+      "file": "launcher.py",
+      "sha256": "9cee1d254015ef153610e66159c6bfee2dc2488a16e7a49009d31c56c2ece602"
+    },
+    {
+      "file": "live_flow.py",
+      "sha256": "6d989880614f148784e412824670033099f31d5f6345d8acd0ee74958c084669"
+    },
+    {
+      "file": "phone.py",
+      "sha256": "d5fd49bd7ee89f9424b3caa4065444c05e92f5d5e4a1d95e6d720d1a1c329365"
+    },
+    {
+      "file": "practice.py",
+      "sha256": "b39f268106444e018d6f873d6eb29873302475baba6930ffd4ed1b8f93f85eb9"
+    },
+    {
+      "file": "static/index.html",
+      "sha256": "7255e39eef3d3ac0126575e8981b2415440bc5f7cc81d04675117db16f028b36"
+    },
+    {
+      "file": "static/office.js",
+      "sha256": "8d4c9cc7f0787cb69fc1b5a7eadffb9d5daf422ab2dde0aef7cafbb43fa31d49"
+    },
+    {
+      "file": "static/styles.css",
+      "sha256": "fee42652ccc1c4d30096a39fd85662a5d12cf05a4a8b150e64b9913e5bd46428"
+    },
+    {
+      "file": "tests/test_engine.py",
+      "sha256": "5d640efe8b115f703062b5dc264143210b36a3d4d3a8734392a41c04952a609e"
+    },
+    {
+      "file": "tests/test_google_io.py",
+      "sha256": "712a62727eb64b9bbc5e3e5f9da7fa2f9c3ef1632d01aace4c6816104d1993ef"
+    },
+    {
+      "file": "tests/test_live_flow.py",
+      "sha256": "9104096f036ba9a428ca7a4c1d06e12708185d14ebe521ba38d997e31b27f432"
+    },
+    {
+      "file": "tests/test_office.py",
+      "sha256": "7b057b22495ba1c7b9fc95a95aefbebb6adc560934dd408e2f2ffbf4abcff6f0"
+    },
+    {
+      "file": "tests/test_phone.py",
+      "sha256": "b18ce845841d4e057c4fe4a2cf20b4124de3277ebb6c069f54ec8840a0795e15"
+    },
+    {
+      "file": "tests/test_phone_office_questions.py",
+      "sha256": "70f5c4be91aaa196bd7d5db3449ea10e6fef4eb001ea2238ca1059ab23b03b55"
+    },
+    {
+      "file": "tests/test_practice.py",
+      "sha256": "e0f7dbb6f29319ae67c9741d08e284bd21a835db145065a03a8a7b55204725ea"
+    },
+    {
+      "file": "연동 설정.md",
+      "sha256": "0ef2bc5f61324f839b2e4ba5044cd8bd9d13796c57da4ce18f4bb314374b9d46"
+    }
+  ],
+  "input_evidence": [
+    {
+      "file": "evidence/AX-DEMO-HANDOFF.txt",
+      "bytes": 5156,
+      "sha256": "65a6df796ab40ece528625e1118a017ec0e68aa51496b24d88a97634edc11978",
+      "matches_preserved_raw_download": true,
+      "provider_independent_original_checksum_available": false
+    },
+    {
+      "file": "evidence/AX-LUMENFILM01_발주서.txt",
+      "bytes": 250,
+      "sha256": "f12312f09541f7cb7f91c6980b1844fce4b108db5b7b17bfb54543dbbded44f4",
+      "matches_preserved_raw_download": true,
+      "provider_independent_original_checksum_available": false
+    },
+    {
+      "file": "evidence/AX-PO-1128_발주서.txt",
+      "bytes": 298,
+      "sha256": "b387b0fcbb070a612ad3b71cbfc76d638efcda2cf4c2762a355128a4184e914c",
+      "matches_preserved_raw_download": true,
+      "provider_independent_original_checksum_available": false
+    }
+  ],
+  "video": {
+    "file": "demo/office-demo.webm",
+    "mime": "video/webm;codecs=vp9",
+    "bytes": 1283670,
+    "captured_frames": 167,
+    "wall_duration_seconds": 68.338,
+    "screen": "Actual localhost AX Office UI screenshots encoded by Chrome canvas MediaRecorder; text interaction, no live Google/telephone footage",
+    "duration_seconds": 66.998,
+    "width": 1500,
+    "height": 1000,
+    "readyState": 4,
+    "sha256": "9177f72875f766fc4ffb3c3d94e13a293d6e7f00439f35c9ae4846484a877905",
+    "playback_decoded": true,
+    "sha256_rechecked": "9177f72875f766fc4ffb3c3d94e13a293d6e7f00439f35c9ae4846484a877905",
+    "hash_matches_qa": true,
+    "size_matches_qa": true,
+    "scope": "Recorded localhost UI with text interaction; no live Google, real telephone, microphone or synthesized voice footage",
+    "latest_browser_phone_practice_shown_in_video": false,
+    "decode_verification": "Existing browser QA reports decoded playback; decoded-last-frame PNG is preserved"
+  },
+  "screenshots": [
+    {
+      "file": "demo/office-demo-final.png",
+      "bytes": 83188,
+      "sha256": "28a7e86eca3b8dcb96334b58c773b22af36ac4cb352929b8770978117ec490e6"
+    },
+    {
+      "file": "demo/phone-practice.png",
+      "bytes": 152826,
+      "sha256": "2d042a5fb2807cfa868b2046347cb80f7428d9759084c6ba1f6c8dba8e2e4271"
+    },
+    {
+      "file": "demo/video-decoded-last-frame.png",
+      "bytes": 467126,
+      "sha256": "181ddcf76c91c939f61fa4b373c7d3ec3031aae2947312907cfe013d40517bc6"
+    }
+  ],
+  "visual_qa": {
+    "inspected_now": [
+      "demo/office-demo-final.png",
+      "demo/phone-practice.png"
+    ],
+    "observed": [
+      "Korean labels, event list, order and fee readable without clipping",
+      "AX-LUMENFILM01 fee KRW 150000 visible in saved final UI",
+      "Browser practice screenshot shows AX-PO-1128 fee KRW 120000, confirmed 2026-12-23 14:30 and approval record",
+      "Browser practice text transcript and explicit separate approval visible"
+    ],
+    "browser_error_count_in_saved_qa": 0
+  },
+  "browser_practice_qa": {
+    "source": "demo/phone-practice-verification.json",
+    "input_mode": "browser_text_input_practice",
+    "passed": true,
+    "same_original_local_event_id_verified": true,
+    "confirmed_time_matches_retrieved_local_event": true,
+    "real_microphone_tested": false,
+    "tts_tested": false,
+    "real_phone_call_tested": false,
+    "live_google_tested": false
+  },
+  "audio": {
+    "source": "demo/audio-attempt.json",
+    "status": "unavailable",
+    "wav_created": false,
+    "local_voice_enumerated": "Microsoft Heami Desktop / ko-KR / TTS_MS_KO-KR_HEAMI_11.0",
+    "attempts": [
+      {
+        "api": "System.Speech.Synthesis.SpeechSynthesizer (PowerShell 7)",
+        "result": "SelectVoice failed: No voice installed or none available with current security setting"
+      },
+      {
+        "api": "System.Speech.Synthesis.SpeechSynthesizer (Windows PowerShell 5)",
+        "result": "SelectVoice failed: NullReferenceException"
+      },
+      {
+        "api": "SAPI.SpVoice",
+        "result": "Korean voice selected but Speak failed: COM 0x80045040"
+      },
+      {
+        "api": "Windows.Media.SpeechSynthesis.SpeechSynthesizer public WinRT",
+        "result": "Constructor failed: Internal Speech Error"
+      }
+    ],
+    "microphone_recorded": false,
+    "registry_or_permissions_changed": false,
+    "external_service_used": false
+  },
+  "localhost": {
+    "checks": [
+      {
+        "url": "http://127.0.0.1:8765/api/about",
+        "http_status": 200,
+        "summary": {
+          "app": "AX Office",
+          "instance_matches_this_folder": true
+        }
+      },
+      {
+        "url": "http://127.0.0.1:8765/api/state",
+        "http_status": 200,
+        "summary": {
+          "top_level_keys": [
+            "audit",
+            "integrations",
+            "live",
+            "state"
+          ],
+          "mode": "local",
+          "audit_rows": 1,
+          "google_live_enabled": false,
+          "real_phone_enabled": false
+        }
+      }
+    ],
+    "console_default_port": 8765,
+    "callback_default_port": 8766,
+    "running_server_stopped_or_restarted": false,
+    "running_server_source_freshness": "Existing process started before final read-body and phone speechTimeout fixes. It was preserved. The current source passed the full automated suite on temporary local servers; latest changes apply on the next normal user launch.",
+    "new_persistent_server_started": false
+  },
+  "limitations": [
+    "Google Calendar/Drive/Gmail real test-account OAuth and two end-to-end real-account replays remain unverified.",
+    "Twilio real outbound call, public HTTPS callback and actual telephone speech remain unverified; none were executed.",
+    "No GMS model API call was performed; model support/account configuration remains unverified.",
+    "Browser rehearsal QA used text entry. Real microphone recognition and browser TTS were not tested in the isolated QA browser.",
+    "Windows Korean voice could be enumerated, but four synthesis APIs failed; no WAV was produced.",
+    "Saved 67-second video demonstrates local text scheduling, not live voice or external account integration.",
+    "Existing port 8765 server was preserved and predates the last two source fixes; current source verification is distinct from running-process verification."
+  ],
+  "release_hygiene": {
+    "strong_secret_pattern_scan_files": 27,
+    "secret_pattern_matches": [],
+    "data_sqlite_tokens_env_and_caches_excluded_by_gitignore": true,
+    "git_scope": "Standalone repository in AX-Office only; main branch; local commit; no push"
+  }
+}
