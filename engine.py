@@ -343,6 +343,15 @@ class Engine:
         result['state'] = self.state()
         return result
 
+    def command_from_call(self, call_sid):
+        """Find the proposal created when Office imported this provider call."""
+        with self._db() as con:
+            saved=con.execute("SELECT result FROM requests WHERE id=? AND action='propose'",('call-'+call_sid,)).fetchone()
+            if not saved:
+                return None
+            row=con.execute('SELECT * FROM commands WHERE id=?',(json.loads(saved['result'])['command_id'],)).fetchone()
+            return self._command(row) if row else None
+
     def audit(self, limit=100):
         with self._db() as con:
             return [{'id': r['id'], 'at': r['at'], 'action': r['action'], 'target': r['target'], 'payload': json.loads(r['payload'])} for r in con.execute('SELECT * FROM audit ORDER BY id DESC LIMIT ?', (max(1, min(int(limit), 1000)),))]

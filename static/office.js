@@ -1,6 +1,7 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const token=document.querySelector('meta[name=ax-token]').content;
+const voice=new OfficeVoice(token,alertUser);
 let packet, pending, timer, listen, activeCall=null, busy=false,practiceSession=null;
 const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'';if(cls)n.className=cls;return n;};
 const dateLabel=t=>String(t||'').slice(0,16).replace('T',' ');
@@ -35,12 +36,29 @@ function draw(p){
  if(recent){const v=recent.proposal;review.append(details([['변경 대상','외주 촬영'],['제안 시각 · KST',dateLabel(v.proposed_at)],['변경 수수료',won(v.cost)],['발주서',v.order_ref]]),text('p','“'+v.original_text+'”','quote'));if(v.evidence)review.append(text('p',v.evidence,'small'));}
  else review.append(text('p','촬영팀이 대체 시간을 제안하면 변경 시각과 발주서 수수료가 여기에 표시됩니다.','empty'));
  el('reject').disabled=!isLocal&&g.phase==='applying';el('approve').textContent=!isLocal&&g.phase==='applying'?'원본 재조회 · 확정 확인':'비용 승인 · 일정 변경';
+ const target=p.phone_calendar||{};
+ if(isLocal&&target.ready&&target.command_id){
+   if(pending?.id===target.command_id){
+     review.append(text('p','실제 통화에서 상대가 확인한 시간입니다. 승인 대상은 Google의 [AX 전화 연동 검증] 일정입니다.','small'));
+     el('approve').textContent='승인 · Google 일정에 반영';
+   }else if(s.commands.some(c=>c.id===target.command_id&&c.status==='approved')){
+     const finished=target.status==='verified';
+     review.append(text('p',finished?'Google 원본 일정에서 변경 시각을 확인했습니다.':'통화 일정 승인 완료 · Google 원본 확인 대기','small'));
+     if(!finished){
+       const retry=text('button','Google 반영 상태 확인');
+       retry.onclick=()=>go('decide',{command_id:target.command_id,verdict:'approve',phone_calendar:true});
+       review.append(retry);
+     }
+   }
+ }
  const audit=el('audit');audit.replaceChildren();for(const item of (isLocal?p.audit||[]:[]).slice(0,5)){const li=document.createElement('li');li.append(text('span',labels[item.action]||'업무대장 기록'),text('time',String(item.at).slice(11,16)));audit.append(li);}
  if(!isLocal)audit.append(text('li',g.verified_event?'원본 일정 ID 확인 · '+g.verified_event:labels[g.phase]||'조회 대기'));
- el('connections').replaceChildren(...details([['모델',its.model.configured?its.model.model:'로컬 규칙 사용'],['전화',its.phone?'테스트 번호 설정됨':'설정 필요'],['Google',its.google?'테스트 계정 설정됨':'설정 필요']]).childNodes);
+ const calendarConnection=its.google?'출시 연기·메일 계정 설정됨':target.ready?
+   (target.mode==='codex_connector_after_approval'?'실제 통화 승인 후 Codex에서 반영':'통화 승인 후 원본 캘린더에 반영'):'설정 필요';
+ el('connections').replaceChildren(...details([['모델',its.model.configured?its.model.model:'로컬 규칙 사용'],['전화',its.phone?'테스트 번호 설정됨':'설정 필요'],['Google',calendarConnection]]).childNodes);
 }
 function message(who,s){el('discussion').append(text('p',who+' · '+s,'msg'));el('discussion').scrollTop=el('discussion').scrollHeight;}
-function speak(s,after){if(el('tts').checked&&'speechSynthesis' in window){const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';if(after)u.onend=()=>{if(practiceSession&&!listen&&local())after();};speechSynthesis.cancel();speechSynthesis.speak(u);}}
+function speak(s,after){if(el('tts').checked)voice.speak(s,()=>{if(practiceSession&&!listen&&local())after?.();});}
 async function go(action,params={}){if(busy)return;busy=true;try{const p=await post(action,params);draw(p);const r=p.result||{};
  if(action==='say'){message('나',params.text);message('비서',r.speech);speak(r.speech);el('utterance').value='';}
  else if(action==='practice-start'||action==='practice-turn'){
@@ -60,12 +78,13 @@ async function go(action,params={}){if(busy)return;busy=true;try{const p=await p
  else alertUser(labels[r.status]||labels[r.phase]||'처리 결과를 확인했습니다.');
  }catch(err){alertUser(err.message);}finally{busy=false;}}
 async function load(){try{const r=await fetch('/api/state?order='+encodeURIComponent(el('order').value));draw(await r.json());}catch(err){alertUser('앱 서버 연결을 확인하세요.');}}
-function stopPractice(){practiceSession=null;if(listen)listen.abort();if('speechSynthesis' in window)speechSynthesis.cancel();el('practice').textContent='브라우저 통화 연습';}
+window.addEventListener('focus',()=>{if(!busy&&!practiceSession)load();});
+function stopPractice(){practiceSession=null;if(listen)listen.abort();voice.stop();el('practice').textContent='브라우저 통화 연습';}
 el('order').onchange=el('mode').onchange=()=>{activeCall=null;stopPractice();el('discussion').replaceChildren();el('release').value='';load();};
 el('delay').onclick=()=>go('delay',{date:el('release').value});
 el('example').onclick=()=>{const d=dateAfter(packet.state.project.release_after,2);el('utterance').value=d+' 오전 10시에 촬영 가능합니다.';el('utterance').focus();};
 el('speechForm').onsubmit=e=>{e.preventDefault();if(el('utterance').value.trim())go(practiceSession?'practice-turn':'say',{text:el('utterance').value.trim(),session:practiceSession});};
-el('approve').onclick=()=>pending&&go(local()?'decide':'google-decide',{command_id:pending.id,review:pending.id,verdict:'approve'});
+el('approve').onclick=()=>pending&&go(local()?'decide':'google-decide',{command_id:pending.id,review:pending.id,verdict:'approve',phone_calendar:local()&&packet.phone_calendar?.command_id===pending.id});
 el('reject').onclick=()=>pending&&go(local()?'decide':'google-decide',{command_id:pending.id,review:pending.id,verdict:'reject'});
 el('observe').onclick=()=>go('google-observe');el('inquiry').onclick=()=>go('google-inquiry');el('readReply').onclick=()=>go('google-reply');
 el('dial').onclick=()=>go('dial');el('collect').onclick=()=>go('call-result');
@@ -73,7 +92,10 @@ el('mic').onclick=()=>{const Rec=window.SpeechRecognition||window.webkitSpeechRe
 listen.onresult=e=>{el('utterance').value=e.results[0][0].transcript;if(practiceSession){go('practice-turn',{session:practiceSession,text:el('utterance').value});}else{el('utterance').focus();alertUser('인식된 문장을 확인한 뒤 비서에게 전달하세요.');}};listen.onerror=e=>alertUser(e.error==='not-allowed'?'마이크 사용 권한이 필요합니다.':'음성 입력을 완료하지 못했습니다. 다시 말하거나 입력해 주세요.');
 listen.onend=()=>{listen=null;el('mic').textContent='마이크로 말하기';};try{listen.start();el('mic').textContent='듣기 중 · 중지';}catch(err){listen=null;alertUser('마이크를 열 수 없습니다.');}};
 const practiceButton=document.createElement('button');practiceButton.id='practice';practiceButton.textContent='브라우저 통화 연습';el('mic').before(practiceButton);
-practiceButton.onclick=()=>{if(practiceSession){stopPractice();alertUser('연습 통화를 종료했습니다.');}else if(local()){el('tts').checked=true;go('practice-start');}else{alertUser('통화 연습은 로컬 시연 모드에서 시작하세요.');}};
+practiceButton.onclick=()=>{if(practiceSession){stopPractice();alertUser('연습 통화를 종료했습니다.');}else if(local()){voice.unlock();el('tts').checked=true;go('practice-start');}else{alertUser('통화 연습은 로컬 시연 모드에서 시작하세요.');}};
+el('tts').onchange=()=>{if(el('tts').checked)voice.unlock();else voice.stop();};
+const voiceTest=document.createElement('button');voiceTest.type='button';voiceTest.id='voiceTest';voiceTest.textContent='한국어 음성 듣기';el('speechSwitch').after(voiceTest);
+voiceTest.onclick=()=>{voice.unlock();voice.speak('안녕하세요. AX 일정 비서입니다. 오늘 어떤 일정을 정리해 드릴까요?');};
 const hint=document.createElement('small');hint.className='small';hint.textContent='연습 통화는 이 브라우저에서 진행합니다. 음성 인식 시 브라우저의 음성 서비스가 마이크 입력을 처리할 수 있습니다.';el('speechSwitch').after(hint);
 const watch=document.createElement('input');watch.type='checkbox';watch.id='watch';const watchLabel=document.createElement('label');watchLabel.append(watch,document.createTextNode(' 화면이 열린 동안 30초마다 원본 일정 확인'));el('liveActions').append(document.createElement('br'),watchLabel);
 setInterval(async()=>{

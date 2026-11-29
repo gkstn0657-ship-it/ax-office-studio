@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-29T07:12:47.742Z",
+  "url": "http://127.0.0.1:8765/",
+  "action": "한국어 음성 듣기",
+  "source": "live local Windows Korean speech HTTP endpoint",
+  "http_status": 200,
+  "bytes": 329184,
+  "wav_sha256": "f08e96e5c15d2e9906a3833d069e7b2911f661cfc2716b559ebd66803308068d",
+  "context": "running",
+  "duration": 7.4634375,
+  "peak": 0.5890353918075562,
+  "started": true,
+  "ended": true,
+  "browser_errors": [],
+  "physical_speaker_checked": false,
+  "microphone_checked": false,
+  "phone_network_checked": false
+}

@@ -22,7 +22,7 @@ TOKEN=secrets.token_urlsafe(32)
 
 
 class Office:
-    def __init__(self, data):
+    def __init__(self, data, use_saved_phone=False):
         data.mkdir(parents=True,exist_ok=True)
         self.data=data
         self.engines={}
@@ -33,20 +33,19 @@ class Office:
             self.engines[order]=engine
             self.dialogues[order]=Conversation(engine,str(data/(order+'-speech.sqlite3')))
         self.phone=None
+        self.phone_calendar=None
+        if (data/'phone-calendar-bind.json').is_file():
+            from phone_calendar import PhoneCalendar
+            self.phone_calendar=PhoneCalendar(data)
+        self.use_saved_phone=use_saved_phone
+        self.phone_settings_version=None
+        self.phone_lock=threading.RLock()
         from practice import Practice
         self.practice=Practice(str(data/'practice.sqlite3'),self.dialogues[ORDERS[0]].interpret,dialogue_info=self.phone_information)
         self.live=None
         self.google=None
         self.config_errors={}
-        if os.getenv('AX_PHONE_ENABLED')=='1':
-            try:
-                from phone import PhoneConfig, PhoneService
-                cfg=PhoneConfig.from_env()
-                cfg.validate(outbound=True)
-                self.phone=PhoneService(cfg,str(data/'phone.sqlite3'),parser=self.dialogues[ORDERS[0]].interpret,
-                                        dialogue_info=self.phone_information)
-            except Exception as err:
-                self.config_errors['phone']=type(err).__name__
+        self.refresh_phone(initial=True)
         if os.getenv('AX_GOOGLE_LIVE')=='1':
             try:
                 from google_io import GoogleConfig, GoogleIO
@@ -61,6 +60,37 @@ class Office:
                 self.live=LiveCase(str(data/'live.sqlite3'),self.google,self.dialogues[config['order']].interpret,config)
             except (ValueError,RuntimeError,KeyError,OSError) as err:
                 self.config_errors['google']=type(err).__name__
+
+    def refresh_phone(self,initial=False):
+        with self.phone_lock:
+            try:
+                if self.use_saved_phone:
+                    from phone_setup import settings_path,load_into_environment
+                    path=settings_path()
+                    version=path.stat().st_mtime_ns if path.is_file() else None
+                    if not initial and version==self.phone_settings_version:
+                        return
+                    if version is not None:
+                        load_into_environment(override=True)
+                    elif self.phone_settings_version is not None:
+                        self.phone=None
+                        self.phone_settings_version=None
+                        return
+                    self.phone_settings_version=version
+                elif not initial:
+                    return
+                if os.getenv('AX_PHONE_ENABLED')=='1':
+                    from phone import PhoneConfig, PhoneService
+                    cfg=PhoneConfig.from_env()
+                    cfg.validate(outbound=True)
+                    self.phone=PhoneService(cfg,str(self.data/'phone.sqlite3'),parser=self.dialogues[ORDERS[0]].interpret,
+                                            dialogue_info=self.phone_information)
+                else:
+                    self.phone=None
+                self.config_errors.pop('phone',None)
+            except Exception as err:
+                self.phone=None
+                self.config_errors['phone']=type(err).__name__
 
     def phone_information(self,context_id,text):
         if context_id.startswith('live-'):
@@ -82,10 +112,26 @@ class Office:
             reply=self.dialogues[order].information(text)
         return reply['speech'] if reply else None
 
+    def confirmed_phone_command(self,order):
+        if not self.phone:
+            return None,None
+        call=self.phone.result(self.ctx(order,'local'))
+        if not call or not call.get('call_sid'):
+            return None,None
+        command=self.engines[order].command_from_call(call['call_sid'])
+        if (not command or command['proposal']['order_ref']!=order
+                or command['proposal']['proposed_at']!=call.get('proposed_at')):
+            return None,None
+        return call,command
+
     def packet(self,order):
+        self.refresh_phone()
+        calendar=self.phone_calendar.status() if self.phone_calendar is not None and order==ORDERS[0] else {}
+        _,command=self.confirmed_phone_command(order) if calendar.get('ready') else (None,None)
         return {'state':self.engines[order].state(),'audit':self.engines[order].audit(15),
                 'integrations':{'phone':self.phone is not None,'google':self.live is not None,
                     'model':self.dialogues[order].model_status(),'errors':self.config_errors},
+                'phone_calendar':{**calendar,'command_id':command['id'] if command else None},
                 'live':self.live.status() if self.live else None}
 
     def ctx(self,order,mode):
@@ -122,12 +168,23 @@ class Office:
                                                          original_text=result.get('transcript') or result['confirmed_text'])
         elif action=='decide' and mode=='local':
             if b['verdict'] not in ('approve','reject'):raise ValueError('승인 값을 확인하세요.')
+            sync=(b['verdict']=='approve' and b.get('phone_calendar') is True)
+            if sync:
+                call,command=self.confirmed_phone_command(order)
+                if (order!=ORDERS[0] or not command or command['id']!=b['command_id'] or not self.phone_calendar
+                        or not self.phone_calendar.status().get('ready')):
+                    raise ValueError('이 변경안의 실제 통화와 Google 검증 일정을 다시 확인하세요.')
             result=engine.decide(b['command_id'],b['verdict'],request_id=b['request_id'])
+            if sync and result['status']=='approved':
+                approved=engine.command_from_call(call['call_sid'])
+                result['phone_calendar']=self.phone_calendar.apply(approved,call)
         elif action=='dial':
+            self.refresh_phone()
             if not self.phone:raise ValueError('Twilio 테스트 번호와 콜백 주소를 설정하세요.')
             ctx=self.ctx(order,mode)
             result=self.phone.start_test_call(ctx,'dial-'+ctx,explicit_request=True)
         elif action in ('call-result','poll-call'):
+            self.refresh_phone()
             if not self.phone:raise ValueError('전화 연결을 먼저 설정하세요.')
             ctx=self.ctx(order,mode)
             if action=='poll-call' and b.get('context_id')!=ctx:
@@ -174,6 +231,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get('Host','') in {f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'}
 
     def do_GET(self):
+        if self.server.callbacks and self.local_host() and self.path=='/phone/readiness':
+            return self.reply(200,'{"app":"AX Office","callback_only":true}','application/json')
         if self.server.callbacks or not self.local_host():
             return self.reply(403,'','text/plain')
         path=urllib.parse.urlsplit(self.path)
@@ -183,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
             order=urllib.parse.parse_qs(path.query).get('order',[ORDERS[0]])[0]
             if order not in ORDERS:return self.reply(400,'','text/plain')
             return self.reply(200,json.dumps(self.server.office.packet(order),ensure_ascii=False),'application/json; charset=utf-8')
-        assets={'/':'index.html','/styles.css':'styles.css','/office.js':'office.js'}
+        assets={'/':'index.html','/styles.css':'styles.css','/office.js':'office.js','/voice.js':'voice.js'}
         if path.path not in assets:return self.reply(404,'','text/plain')
         file=ROOT/'static'/assets[path.path]
         content=file.read_text(encoding='utf-8').replace('AX_LOCAL_TOKEN',TOKEN) if path.path=='/' else file.read_bytes()
@@ -208,6 +267,16 @@ class Handler(BaseHTTPRequestHandler):
             if not self.path.startswith('/api/') or self.headers.get_content_type()!='application/json':return self.reply(404,'','text/plain')
             payload=json.loads(body)
             if not isinstance(payload,dict):raise ValueError('잘못된 입력입니다.')
+            if self.path=='/api/voice-preview':
+                import local_tts
+                phrase=payload.get('text')
+                if not isinstance(phrase,str) or not 1<=len(phrase.strip())<=local_tts.MAX_CHARS:
+                    raise ValueError(f'1~{local_tts.MAX_CHARS}자의 문장을 입력하세요.')
+                try:
+                    wav=local_tts.synthesize(phrase.strip())
+                except RuntimeError:
+                    return self.reply(503,'','text/plain')
+                return self.reply(200,wav,'audio/wav')
             result=self.server.office.action(self.path[5:],payload)
             self.reply(200,json.dumps(result,ensure_ascii=False,default=str),'application/json; charset=utf-8')
         except Exception as err:
@@ -230,9 +299,10 @@ if __name__=='__main__':
     parser.add_argument('--open',action='store_true')
     parser.add_argument('--data',type=Path,default=ROOT/'data')
     args=parser.parse_args()
-    office=Office(args.data)
+    production=args.data.resolve()==(ROOT/'data').resolve()
+    office=Office(args.data,use_saved_phone=production)
     console=server(args.port,office)
-    if office.phone:
+    if production or office.phone:
         webhook=server(int(os.getenv('AX_CALLBACK_PORT','8766')),office,True)
         threading.Thread(target=webhook.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{console.server_port}'

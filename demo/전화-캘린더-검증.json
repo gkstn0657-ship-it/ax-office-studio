@@ -1,0 +1,56 @@
+{
+  "확인시각": "2026-11-29T16:13:14.060896+09:00",
+  "테스트": {
+    "통과": 117,
+    "실패": 0,
+    "종류": "로컬·공급자 모의 테스트"
+  },
+  "한국어음성": {
+    "언어": "ko-KR",
+    "음성": "Microsoft Heami Desktop",
+    "음성파일": "한국어 일정 확인.wav",
+    "sha256": "a220c6b1e5084800b227fed2216961266c5533d7db9bc2bfc870796b5cf6e8b1",
+    "sample_rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "frames": 221449,
+    "duration_seconds": 10.043038548752834,
+    "peak": 19057,
+    "rms": 2813.82,
+    "non_silent": true,
+    "브라우저_실제_재생": {
+      "at": "2026-11-29T07:12:47.742Z",
+      "url": "http://127.0.0.1:8765/",
+      "action": "한국어 음성 듣기",
+      "source": "live local Windows Korean speech HTTP endpoint",
+      "http_status": 200,
+      "bytes": 329184,
+      "wav_sha256": "f08e96e5c15d2e9906a3833d069e7b2911f661cfc2716b559ebd66803308068d",
+      "context": "running",
+      "duration": 7.4634375,
+      "peak": 0.5890353918075562,
+      "started": true,
+      "ended": true,
+      "browser_errors": [],
+      "physical_speaker_checked": false,
+      "microphone_checked": false,
+      "phone_network_checked": false
+    }
+  },
+  "실행중인앱": "http://127.0.0.1:8765/",
+  "전화콜백_전용_리스너": {
+    "app": "AX Office",
+    "callback_only": true
+  },
+  "전화_발신설정_활성": false,
+  "Google_반영_상태": {
+    "ready": true,
+    "status": "awaiting_real_call_approval",
+    "mode": "codex_connector_after_approval",
+    "external_calendar_verified": false,
+    "write_requires_approved_real_call": true,
+    "command_id": null
+  },
+  "Google_연결계정": "기존 Codex 커넥터에서 캘린더 조회 성공",
+  "검증일정_사전생성시도": "생성 요청에서 일정 ID를 받지 못함. 12월 3일 10시 후보를 같은 제목으로 재조회했으며 일치하는 일정은 0개."
+}
