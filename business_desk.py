@@ -117,18 +117,41 @@ class BusinessDesk:
                 raise ValueError('연락할 업체·담당자와 통화 목적을 입력하세요.')
             if body.get('contact_authorized') is not True:
                 raise ValueError('이번 업무에 연락할 상대와 번호를 확인하세요.')
+            options = {}
+            if body.get('owner_calendar_test') is True:
+                from call_intake import ORDER, _load
+                if mode != 'local' or order != ORDER:
+                    raise ValueError('본인 검증 통화의 발주서와 작업 모드를 확인하세요.')
+                release = context[len(order)+1:]
+                draft = _load()
+                if (draft.get('owner_calendar_test') is not True or draft.get('contact_authorized') is not True
+                        or draft.get('release') != release or draft.get('request_id') != request
+                        or draft.get('destination') != destination or draft.get('contact') != contact.strip()
+                        or draft.get('agenda') != agenda.strip()):
+                    raise ValueError('Windows에 직접 지정한 본인 테스트 수신번호와 요청 원본을 확인하세요.')
+                options['calendar_test_from'] = release
             if self.tunnel:
                 with self.tunnel_lock:
                     origin = self.tunnel.start_callback_only()
                     self.service.config = replace(self.service.config, public_base_url=origin)
             return self.service.start(context+'.'+request, destination, operator_id=self.operator,
                 request_id=request, contact_authorized=body.get('contact_authorized') is True,
-                explicit_request=True, agenda=contact.strip()+' 담당자께 '+agenda.strip()+' 건으로 연락드렸습니다.')
+                explicit_request=True, agenda=contact.strip()+' 담당자께 '+agenda.strip()+' 건으로 연락드렸습니다.', **options)
         task = body.get('task_id')
         if self.context(task) != context:
             raise ValueError('현재 발주서와 출시일에 속한 통화 건을 선택하세요.')
+        owner_test = self.service.is_owner_calendar_test(task)
+        if owner_test and (mode != 'local' or order != 'AX-PO-1128'):
+            raise ValueError('본인 검증 통화 원본의 발주서와 모드를 확인하세요.')
         call = self.service.result(task)
         if not call:
+            if owner_test:
+                recent = next((r for r in self.service.recent(self.operator,limit=50) if r['task_id']==task), {})
+                stage = recent.get('stage')
+                if stage in ('declined','incomplete'):
+                    return {'status':stage}
+                if recent.get('provider_status') in ('failed','rejected','busy','unanswered','cancelled','timeout','completed'):
+                    return {'status':'incomplete'}
             return {'status': 'waiting'}
         proof = self.service.verify_result(call['call_id'], task)
         if proof['proof_sha256'] != call['proof']['proof_sha256'] or proof['proposed_at'] != call['proposed_at']:
@@ -138,8 +161,21 @@ class BusinessDesk:
                                             transcript=call['transcript'])
         source = {'provider': 'vonage', 'task_id': task, 'call_id': call['call_id'],
                   'proof_sha256': proof['proof_sha256']}
-        return self.office.engines[order].propose(call['confirmed_text'], request_id='call-'+call['call_id'],
-            original_text=call['transcript'], business_call=source, expected_release=context[len(order)+1:])
+        if owner_test:
+            if self.service.owner_calendar_approved(call['call_id'],task) is not True:
+                return {'status':'awaiting_owner_approval'}
+            source['approval_scope'] = 'owner_calendar_test'
+        result = self.office.engines[order].propose(call['confirmed_text'], request_id='call-'+call['call_id'],
+            original_text=call['transcript'], business_call=source, expected_release=context[len(order)+1:],
+            preserve_pending=owner_test)
+        if owner_test and result['status'] in ('pending','approved'):
+            # Only the signed owner test may carry an affirmative decision.
+            # The regular calendar bridge independently rechecks its real-call
+            # proof, approved command, marker, and exact proposed instant.
+            return self.office.action('decide', {'order':order,'mode':'local','verdict':'approve',
+                'command_id':result['command_id'],'request_id':'owner-calendar-'+call['call_id'],
+                'phone_calendar':True})['result']
+        return result
 
     def proven_command(self, order, command_id):
         if not self.service:
@@ -156,6 +192,10 @@ class BusinessDesk:
             try:
                 call = self.service.result(task)
                 proof = self.service.verify_result(source['call_id'], task)
+                owner_test = self.service.is_owner_calendar_test(task)
+                if ((source.get('approval_scope') == 'owner_calendar_test') != owner_test
+                        or owner_test and self.service.owner_calendar_approved(source['call_id'],task) is not True):
+                    continue
             except VoiceError:
                 continue
             if (call and call['call_id'] == source['call_id'] and proof['proof_sha256'] == source['proof_sha256']

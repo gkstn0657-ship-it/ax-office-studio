@@ -267,6 +267,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.callbacks or not self.local_host():
             return self.reply(403,'','text/plain')
         path=urllib.parse.urlsplit(self.path)
+        if path.path=='/status' or path.path.startswith('/status/'):
+            from operation_dashboard import response_for
+            code,body,mime=response_for(path.path,self.server.office)
+            return self.reply(code,body,mime)
         if path.path=='/api/about':
             return self.reply(200,json.dumps({'app':'AX Office','instance':hashlib.sha256(str(ROOT).encode()).hexdigest()}),'application/json')
         if path.path=='/api/state':

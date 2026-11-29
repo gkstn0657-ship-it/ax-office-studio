@@ -107,6 +107,120 @@ class VonageTests(unittest.TestCase):
         self.assertEqual(len(final), 1)  # Final talk ends the NCCO/call; no further input.
         return self.service.result("job:1")
 
+    def start_calendar_fixture(self, *, injected=False, earliest=None):
+        # Exercise both provenance paths. Even the configured-default transport
+        # is replaced here with an in-memory fixture before it is captured.
+        if not injected:
+            with patch.object(voice, "_http", side_effect=self.transport):
+                self.service = voice.VonageVoice(self.config, self.path / "owner-fixture.sqlite3",
+                                                 self.parser, clock=lambda: self.now)
+        return self.service.start("owner-job", DEST, operator_id="operator:1", request_id="owner-req",
+                                  contact_authorized=True, explicit_request=True,
+                                  calendar_test_from=earliest or self.when.date().isoformat())
+
+    def calendar_review(self):
+        prompt=self.callback("input",self.input_query(),text="가능한 촬영 일시를 말씀드립니다")
+        self.assertIn(f"{self.when.hour}시 {self.when.minute}분",prompt[0]["text"])
+        self.assertIsNone(self.service.result("owner-job"))
+        review=self.callback("input",self.input_query(prompt),text="네")
+        self.assertIn("구글 캘린더",review[0]["text"])
+        self.assertIn("초대 발송과 비용 결제는 없습니다",review[0]["text"])
+        self.assertIn("일정 등록을 승인합니다",review[0]["text"])
+        self.assertIn(f"{self.when.hour}시 {self.when.minute}분",review[0]["text"])
+        self.assertIsNone(self.service.result("owner-job"))
+        return review
+
+    def test_owner_calendar_requires_separate_disclosed_approval_and_replay_is_idempotent(self):
+        receipt=self.start_calendar_fixture()
+        greeting=json.loads(self.requests[0].data)["ncco"][0]["text"]
+        self.assertIn("본인이 신청한",greeting)
+        self.assertIn("비공개 검증 일정 등록",greeting)
+        review=self.calendar_review()
+        query=self.input_query(review)
+        for text,digits,confidence in (("네",None,.96),(None,"1",.96),
+                                       ("일정 등록을 승인합니다",None,.30),("승인합니다",None,.95)):
+            with self.subTest(answer=text,digits=digits):
+                reprompt=self.callback("input",query,text=text,digits=digits,confidence=confidence)
+                self.assertEqual(reprompt[0]["text"],review[0]["text"])
+                self.assertIsNone(self.service.result("owner-job"))
+                query=self.input_query(reprompt)
+        decision=self.callback("input",query,text="일정 등록을 승인합니다.")
+        self.assertEqual(len(decision),1)
+        self.assertEqual(decision,self.callback("input",query,text="일정 등록을 승인합니다."))
+        self.assertTrue(self.service.owner_calendar_approved(receipt["call_id"],"owner-job"))
+        with self.service._db() as db:
+            binding=db.execute("SELECT review_event,decision_event FROM vonage_owner_calendar").fetchone()
+            self.assertNotEqual(binding["review_event"],binding["decision_event"])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM vonage_webhooks WHERE turn=?",
+                                        (int(query["turn"]),)).fetchone()[0],1)
+        self.assertEqual(len(self.requests),1)
+
+    def test_calendar_refusal_keeps_candidate_out_of_approval(self):
+        receipt=self.start_calendar_fixture()
+        review=self.calendar_review()
+        answer=self.callback("input",self.input_query(review),text="등록을 승인하지 않겠습니다")
+        self.assertEqual(len(answer),1)
+        self.assertIsNone(self.service.result("owner-job"))
+        self.assertEqual(self.service.recent("operator:1")[0]["stage"],"declined")
+        with self.assertRaises(voice.VoiceSecurityError):
+            self.service.owner_calendar_approved(receipt["call_id"],"owner-job")
+
+    def test_regular_confirmed_call_cannot_claim_owner_calendar_approval(self):
+        with patch.object(voice,"_http",side_effect=self.transport):
+            self.service=voice.VonageVoice(self.config,self.path/"ordinary.sqlite3",self.parser,clock=lambda:self.now)
+        self.start()
+        result=self.confirm()
+        self.assertFalse(self.service.owner_calendar_approved(result["call_id"],"job:1"))
+        self.assertTrue(self.service.verify_result(result["call_id"],"job:1")["signature_verified"])
+
+    def test_owner_calendar_turn_limit_before_explicit_decision(self):
+        self.config=replace(self.config,max_turns=3)
+        receipt=self.start_calendar_fixture()
+        review=self.calendar_review()
+        end=self.callback("input",self.input_query(review),text="일정 등록을 승인합니다")
+        self.assertEqual(len(end),1)
+        self.assertEqual(self.service.recent("operator:1")[0]["stage"],"incomplete")
+        self.assertIsNone(self.service.result("owner-job"))
+        with self.assertRaises(voice.VoiceSecurityError):
+            self.service.owner_calendar_approved(receipt["call_id"],"owner-job")
+
+    def test_owner_calendar_rejects_before_release_and_low_confidence_date(self):
+        receipt=self.start_calendar_fixture(earliest=(self.when.date()+timedelta(days=1)).isoformat())
+        ask=self.callback("input",self.input_query(),text="후보 시각",confidence=.3)
+        self.assertEqual(self.parses,[])
+        follow=self.callback("input",self.input_query(ask),text="출시 연기 전 촬영")
+        self.assertIn("이후",follow[0]["text"])
+        self.assertEqual(self.service.recent("operator:1")[0]["stage"],"collect")
+        with self.assertRaises(voice.VoiceSecurityError):
+            self.service.owner_calendar_approved(receipt["call_id"],"owner-job")
+
+    def test_owner_calendar_refuses_injected_transport_after_explicit_approval(self):
+        receipt=self.start_calendar_fixture(injected=True)
+        review=self.calendar_review()
+        self.callback("input",self.input_query(review),text="일정 등록을 승인합니다")
+        self.assertFalse(self.service.result("owner-job")["proof"]["live_dispatch"])
+        with self.assertRaises(voice.VoiceSecurityError):
+            self.service.owner_calendar_approved(receipt["call_id"],"owner-job")
+
+    def test_owner_calendar_detects_mismatched_review_or_decision_ledger(self):
+        receipt=self.start_calendar_fixture()
+        review=self.calendar_review()
+        self.callback("input",self.input_query(review),text="일정 등록을 승인합니다")
+        with self.service._db() as db:
+            record=db.execute("SELECT review_event,decision_event FROM vonage_owner_calendar").fetchone()
+            ask_id,approve_id=record["review_event"],record["decision_event"]
+            first=db.execute("SELECT account_digest,response FROM vonage_webhooks WHERE id=?",(ask_id,)).fetchone()
+        checks=[("UPDATE vonage_owner_calendar SET decision_event=? WHERE task_id=?","owner-job",ask_id,approve_id),
+                ("UPDATE vonage_webhooks SET account_digest=? WHERE id=?",ask_id,"another-account",first["account_digest"]),
+                ("UPDATE vonage_webhooks SET response=? WHERE id=?",ask_id,'[{"action":"talk","text":"다른 일정"}]',first["response"]),
+                ("UPDATE vonage_webhooks SET signature_verified=? WHERE id=?",ask_id,0,1)]
+        for sql,record_id,different,original in checks:
+            with self.subTest(sql=sql):
+                with self.service._db() as db:db.execute(sql,(different,record_id))
+                self.assertFalse(self.service.owner_calendar_approved(receipt["call_id"],"owner-job"))
+                with self.service._db() as db:db.execute(sql,(original,record_id))
+                self.assertTrue(self.service.owner_calendar_approved(receipt["call_id"],"owner-job"))
+
     def test_configuration_is_disabled_by_default_and_secrets_not_in_repr(self):
         config = voice.VonageConfig.from_env({})
         self.assertFalse(config.enabled)

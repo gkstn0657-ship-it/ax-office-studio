@@ -35,7 +35,7 @@ class ProviderDouble:
         self.tasks={}; self.requests={}; self.dispatches=[]; self.verified=[]; self.webhooks=[]
         self.recent_request=None
 
-    def start(self,task_id,destination,*,operator_id,request_id,contact_authorized,explicit_request,agenda):
+    def start(self,task_id,destination,*,operator_id,request_id,contact_authorized,explicit_request,agenda,calendar_test_from=None):
         if contact_authorized is not True or explicit_request is not True:
             raise VoiceSecurityError('test double requires explicit authorizations')
         if request_id in self.requests:
@@ -44,7 +44,8 @@ class ProviderDouble:
                 raise VoiceSecurityError('test double rejects changed retry')
             return {'provider':'vonage','task_id':task_id,'call_id':existing['call_id'],'reused':True,'test_adapter_only':True}
         call_id=str(uuid.uuid5(uuid.NAMESPACE_URL,'offline-fixture:'+request_id))
-        entry={'task_id':task_id,'call_id':call_id,'destination':destination,'operator_id':operator_id,'agenda':agenda,'result':None}
+        entry={'task_id':task_id,'call_id':call_id,'destination':destination,'operator_id':operator_id,'agenda':agenda,'result':None,
+               'calendar_test_from':calendar_test_from,'owner_approved':False}
         self.tasks[task_id]=entry;self.requests[request_id]=task_id;self.dispatches.append(copy.deepcopy(entry))
         return {'provider':'vonage','task_id':task_id,'call_id':call_id,'reused':False,'test_adapter_only':True}
 
@@ -77,6 +78,13 @@ class ProviderDouble:
         if not entry or entry['call_id']!=call_id or not entry['result']:
             raise VoiceSecurityError('test double has no matching confirmed proof')
         return copy.deepcopy(entry['result']['proof'])
+
+    def is_owner_calendar_test(self,task_id):
+        return self.tasks.get(task_id,{}).get('calendar_test_from') is not None
+
+    def owner_calendar_approved(self,call_id,task_id):
+        entry=self.tasks[task_id]
+        return self.is_owner_calendar_test(task_id) and entry['call_id']==call_id and entry['owner_approved']
 
     def webhook(self,kind,raw_body,authorization,query):
         # Deliberately a fake auth fixture: actual signatures are tested in
@@ -168,6 +176,85 @@ class BusinessHTTPContracts(unittest.TestCase):
         status,packet,_=self.http('/api/business-result',{'order':self.order,'mode':'local','task_id':receipt['task_id']})
         self.assertEqual(status,200,packet)
         return receipt,packet['result']
+
+    def owner_draft(self):
+        release=self.office.engines[self.order].state()['project']['release_after']
+        return {'request_id':str(uuid.uuid4()),'destination':'+821011112222','contact':'테스트','agenda':'일정 등록 검증',
+                'contact_authorized':True,'owner_calendar_test':True,'release':release}
+
+    def owner_call(self):
+        draft=self.owner_draft()
+        with patch('call_intake._load',return_value=draft):
+            status,packet,_=self.http('/api/business-dial',{**draft,'order':self.order,'mode':'local'})
+        self.assertEqual(status,200,packet)
+        task=packet['result']['task_id']
+        self.assertEqual(self.provider.tasks[task]['calendar_test_from'],draft['release'])
+        self.provider.confirm(task,self.when)
+        return task
+
+    def test_owner_dial_requires_the_exact_private_reserved_draft(self):
+        draft=self.owner_draft()
+        for key,value in [('order','AX-LUMENFILM01'),('request_id',str(uuid.uuid4())),
+                ('destination','+821099998888'),('contact','다른 업체'),('agenda','다른 안건')]:
+            with self.subTest(key=key),patch('call_intake._load',return_value=draft):
+                status,_,_=self.http('/api/business-dial',{**draft,key:value})
+                self.assertEqual(status,400)
+        for changed in [{},{**draft,'release':'2020-01-01'},{**draft,'owner_calendar_test':False}]:
+            with patch('call_intake._load',return_value=changed):
+                self.assertEqual(self.http('/api/business-dial',draft)[0],400)
+        self.assertEqual(self.provider.dispatches,[])
+
+    def test_only_private_owner_call_with_second_decision_creates_one_approved_outbox(self):
+        self.bridge.google=None
+        task=self.owner_call()
+        body={'order':self.order,'task_id':task,'owner_calendar_test':True,'owner_approved':True}
+        def collect():
+            code,response,_=self.http('/api/business-result',body)
+            self.assertEqual(code,200,response)
+            return response['result']
+        self.assertEqual(collect()['status'],'awaiting_owner_approval')
+        self.assertFalse(self.bridge.db_path.exists())
+        self.assertFalse(self.office.engines[self.order].state()['commands'])
+        self.provider.tasks[task]['owner_approved']=True
+        approval=collect()
+        self.assertEqual(approval['status'],'approved')
+        self.assertEqual(approval['phone_calendar']['status'],'awaiting_connector')
+        self.assertEqual(collect()['command_id'],approval['command_id'])
+        self.assertEqual(len(self.bridge._rows()),1)
+        self.assertEqual(self.google.patches,[])
+
+    def test_spoofed_result_flags_do_not_approve_a_general_business_call(self):
+        _,receipt=self.dial()
+        self.provider.confirm(receipt['task_id'],self.when)
+        self.provider.tasks[receipt['task_id']]['owner_approved']=True
+        code,response,_=self.http('/api/business-result',{'order':self.order,'task_id':receipt['task_id'],
+            'owner_calendar_test':True,'owner_approved':True,'phone_calendar':True})
+        self.assertEqual(code,200,response)
+        self.assertEqual(response['result']['status'],'pending')
+        self.assertFalse(self.bridge.db_path.exists())
+
+    def test_preserve_other_pending_proposal_and_keep_original_owner_call_for_later(self):
+        task=self.owner_call()
+        self.provider.tasks[task]['owner_approved']=True
+        _,unrelated=self.imported()
+        body={'order':self.order,'task_id':task}
+        status,answer,_=self.http('/api/business-result',body)
+        self.assertEqual(status,200,answer)
+        self.assertEqual(answer['result']['status'],'pending_conflict')
+        cmds=self.office.engines[self.order].state()['commands']
+        self.assertEqual([(c['id'],c['status']) for c in cmds],[(unrelated['command_id'],'pending')])
+        self.assertFalse(self.bridge.db_path.exists())
+        self.assertEqual(self.google.patches,[])
+
+    def test_owner_time_before_release_never_creates_approved_outbox(self):
+        task=self.owner_call()
+        release=dt.date.fromisoformat(self.office.engines[self.order].state()['project']['release_after'])
+        self.provider.confirm(task,dt.datetime.combine(release-dt.timedelta(days=1),dt.time(9),tzinfo=KST))
+        self.provider.tasks[task]['owner_approved']=True
+        status,answer,_=self.http('/api/business-result',{'order':self.order,'task_id':task})
+        self.assertEqual(status,200,answer)
+        self.assertEqual(answer['result']['status'],'clarify')
+        self.assertFalse(self.bridge.db_path.exists())
 
     def test_normal_console_entry_and_server_loopback_binding(self):
         status,about,_=self.http('/api/about',method='GET')

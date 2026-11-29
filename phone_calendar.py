@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import tempfile
 import threading
 import time
 from urllib.parse import quote
@@ -209,19 +210,97 @@ class PhoneCalendar:
         self.data.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.db_path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS phone_calendar_operations(operation_id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL,updated_at REAL NOT NULL)')
+            db.execute('BEGIN IMMEDIATE')
             fingerprint = operation['fingerprint']
-            row = db.execute('SELECT fingerprint FROM phone_calendar_operations WHERE operation_id=?', (operation['operation_id'],)).fetchone()
+            row = db.execute('SELECT fingerprint,status,payload FROM phone_calendar_operations WHERE operation_id=?', (operation['operation_id'],)).fetchone()
             if row and row[0] != fingerprint:
                 raise PhoneCalendarError('동일 승인에 다른 일정 반영 내용을 재사용할 수 없습니다.')
+            if row and row[1] in ('verified', 'connector_dispatched') and status != 'verified':
+                if status == 'awaiting_connector':
+                    return json.loads(row[2])
+                raise PhoneCalendarError('이 승인은 이미 Google 반영 단계에 있습니다. 기존 요청을 재조회하세요.')
             operation = {**operation, 'status': status}
             db.execute('INSERT OR REPLACE INTO phone_calendar_operations VALUES(?,?,?,?,?)', (operation['operation_id'], fingerprint, status, json.dumps(operation, ensure_ascii=False), time.time()))
+        self._export_operations()
+        return operation
+
+    def _export_operations(self):
         # This readable outbox contains no phone number, SID, transcript, OAuth
         # credential or account email. The SQLite ledger remains authoritative.
         exported = {'format': 1, 'operations': [json.loads(r['payload']) for r in self._rows()]}
-        temporary = self.outbox_path.with_suffix('.tmp')
-        temporary.write_text(json.dumps(exported, ensure_ascii=False, indent=2), encoding='utf-8')
-        os.replace(temporary, self.outbox_path)
-        return operation
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.data, delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(exported, stream, ensure_ascii=False, indent=2)
+        try:
+            os.replace(temporary, self.outbox_path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    @staticmethod
+    def _connector_event(event):
+        event = dict(event)
+        event['id'] = event.get('id') or event.get('event_id') or ''
+        event['summary'] = event.get('summary') or event.get('title', '')
+        for field in ('start', 'end'):
+            value = event.get(field) or event.get(field+'_time')
+            if isinstance(value, str):
+                event[field] = {'dateTime': value}
+        return event
+
+    def claim_connector(self, operation_id, before=None):
+        """Reserve one connector write for a signed, approved outbox operation.
+
+        Returned arguments are consumed only by the connected Codex tool. It
+        has no client-selected event ID or If-Match argument. After a lost
+        response callers recover using the unique marker or the bound event ID.
+        """
+        if not self.db_path.is_file() or not self._bind():
+            raise PhoneCalendarError('승인된 실제 통화의 캘린더 반영 요청이 없습니다.')
+        with closing(sqlite3.connect(self.db_path,timeout=10)) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT status,payload FROM phone_calendar_operations WHERE operation_id=?',(operation_id,)).fetchone()
+            if not row:
+                raise PhoneCalendarError('승인 원장에서 이 통화의 캘린더 요청을 찾을 수 없습니다.')
+            status, op = row[0], json.loads(row[1])
+            if status == 'verified':
+                return {'action':'verified', 'event_id':op['event_id']}
+            if status not in ('awaiting_connector','connector_dispatched') or op['mode'] != 'codex_connector_after_approval':
+                raise PhoneCalendarError('콘솔에 표시된 Google 연결 방식과 승인 상태를 확인하세요.')
+            bind = self._bind()
+            event_id = op.get('event_id') or bind.get('event_id')
+            marker = 'AXR'+op['fingerprint']
+            recovery = {'action':'read_existing' if event_id else 'search_existing', 'calendar_id':'primary',
+                'event_id':event_id, 'query':marker, 'start':op['start']['dateTime'], 'end':op['end']['dateTime']}
+            if status == 'connector_dispatched':
+                return recovery
+            in_process = db.execute("SELECT 1 FROM phone_calendar_operations WHERE status='connector_dispatched' AND operation_id<>?",(operation_id,)).fetchone()
+            if in_process:
+                raise PhoneCalendarError('앞서 접수된 캘린더 요청을 재조회한 뒤 이 변경안을 반영하세요.')
+            dates = {'calendar_id':'primary','start_time':op['start']['dateTime'],
+                'end_time':op['end']['dateTime'],'timezone_str':'Asia/Seoul','notify':False}
+            if event_id:
+                if before is None:
+                    return {'action':'read_before_update','calendar_id':'primary','event_id':event_id}
+                event = self._connector_event(before)
+                self._verify_marker(event)
+                if event['id'] != event_id or bind.get('event_id') != event_id:
+                    raise PhoneCalendarError('확인한 일정과 앱에 연결된 일정 ID가 다릅니다.')
+                if self._matches(event,op):
+                    return {**recovery,'action':'read_existing'}
+                if (not self._matches(event,bind) or (event.get('etag') and bind.get('etag') and event['etag'] != bind['etag'])):
+                    raise PhoneCalendarError('연결 후 Google 일정이 변경되었습니다. 최신 원본을 검토하세요.')
+                action, args = 'update_once', {**dates,'event_id':event_id}
+            else:
+                if before is not None:
+                    raise PhoneCalendarError('새 승인에 다른 일정의 원본을 연결할 수 없습니다.')
+                action, args = 'create_once', {**dates,'title':op['title'],'description':MARKER+'\n'+marker,
+                    'attendees':[],'reminders':{'use_default':False,'overrides':[]},
+                    'visibility':'private','transparency':'transparent','guests_can_modify':False}
+            op.update(status='connector_dispatched', event_id=event_id, connector_marker=marker)
+            db.execute('UPDATE phone_calendar_operations SET status=?,payload=?,updated_at=? WHERE operation_id=?',
+                (op['status'],json.dumps(op,ensure_ascii=False),time.time(),operation_id))
+        self._export_operations()
+        return {'action':action,'args':args,'recovery':recovery}
 
     @staticmethod
     def _result(operation):
@@ -253,7 +332,7 @@ class PhoneCalendar:
                 if old['fingerprint'] != fingerprint:
                     raise PhoneCalendarError('동일 승인에 다른 반영 내용을 재사용할 수 없습니다.')
                 can_run = self.google is not None or runtime_settings.get('enabled')
-                if old['status'] == 'verified' or (old['status'] == 'awaiting_connector' and not can_run):
+                if old['status'] in ('verified','connector_dispatched') or (old['status'] == 'awaiting_connector' and not can_run):
                     return self._result(old)
                 operation.update(old)
             runtime = self.google
@@ -308,7 +387,9 @@ class PhoneCalendar:
 
     @staticmethod
     def _verify_marker(event):
-        if MARKER not in str(event.get('summary', '')) + ' ' + str(event.get('description', '')) or event.get('attendees') or event.get('recurrence') or event.get('recurringEventId'):
+        if (event.get('status') in ('cancelled','canceled','deleted') or event.get('deleted') is True
+                or MARKER not in str(event.get('summary', '')) + ' ' + str(event.get('description', ''))
+                or event.get('attendees') or event.get('recurrence') or event.get('recurringEventId') or event.get('recurring_event_id')):
             raise PhoneCalendarError('앱 전용 가상 일정이며 참석자와 반복 규칙이 없는지 확인하세요.')
         reminders = event.get('reminders', {})
         if reminders.get('useDefault', reminders.get('use_default', True)) or reminders.get('overrides'):
@@ -332,16 +413,13 @@ class PhoneCalendar:
         with self.lock:
             # Connector events can use normalized names and omit ETags. Never
             # fabricate an ETag; direct REST readback still requires the real one.
-            event = dict(event)
-            event['id'] = event.get('id') or event.get('event_id') or ''
-            event['summary'] = event.get('summary') or event.get('title', '')
-            for field in ('start', 'end'):
-                if not event.get(field) and event.get(field + '_time'):
-                    event[field] = {'dateTime': event[field + '_time']}
+            event = self._connector_event(event)
             operation = next((json.loads(r['payload']) for r in self._rows() if r['operation_id'] == operation_id), None)
             if not operation:
                 raise PhoneCalendarError('승인된 실제 통화 반영 요청이 없습니다.')
             self._verify_marker(event)
+            if operation.get('connector_marker') and not operation.get('event_id') and operation['connector_marker'] not in event.get('description',''):
+                raise PhoneCalendarError('실제 Google 일정의 승인별 식별 문구를 확인하세요.')
             if not re.fullmatch(r'[A-Za-z0-9_-]{1,256}', event.get('id', '')) or (operation.get('event_id') and event['id'] != operation['event_id']) or (source == 'desktop_oauth_readback' and not event.get('etag')) or not self._matches(event, operation):
                 raise PhoneCalendarError('캘린더 원본 ID·시각·ETag 재조회가 일치하지 않습니다.')
             reminders = event.get('reminders', {})

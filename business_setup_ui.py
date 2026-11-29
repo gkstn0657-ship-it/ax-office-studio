@@ -1,5 +1,6 @@
 """Save the operating line for this Windows account, without making a call."""
 import os
+import secrets
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from business_desk import saved_settings, save_settings
@@ -19,12 +20,14 @@ def main():
     fields = {}
     labels = [('VONAGE_APPLICATION_ID','Application ID'),('VONAGE_API_KEY','API Key'),
               ('VONAGE_SIGNATURE_SECRET','Signature Secret'),('VONAGE_PRIVATE_KEY_FILE','개인키 파일'),
-              ('VONAGE_PUBLIC_BASE_URL','콜백 주소 (임시 연결은 auto)'),('AX_VOICE_OPERATOR_TOKEN','운영자 암호 (16자 이상)'),
+              ('VONAGE_PUBLIC_BASE_URL','콜백 주소 (임시 연결은 auto)'),('AX_VOICE_OPERATOR_TOKEN','운영자 암호 (자동 생성 또는 지정)'),
               ('VONAGE_ALLOWED_COUNTRY_CODES','발신 대상 국가번호 (쉼표 구분)')]
     for i, (key, label) in enumerate(labels, 2):
         ttk.Label(frame,text=label).grid(row=i,column=0,sticky='w',pady=4)
         defaults = {'VONAGE_ALLOWED_COUNTRY_CODES':'82', 'VONAGE_PUBLIC_BASE_URL':'auto'}
         value = saved.get(key,os.getenv(key, defaults.get(key,'')))
+        if key=='AX_VOICE_OPERATOR_TOKEN' and not value:
+            value=secrets.token_urlsafe(32)
         fields[key] = tk.StringVar(value=value)
         ttk.Entry(frame,textvariable=fields[key],width=42,
             show='*' if key in ('VONAGE_API_KEY','VONAGE_SIGNATURE_SECRET','AX_VOICE_OPERATOR_TOKEN') else '').grid(row=i,column=1)

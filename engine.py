@@ -250,7 +250,7 @@ class Engine:
         return {'status': 'ready', 'proposed_at': candidates[0], 'candidates': candidates, 'rejected': rejected, 'original_text': original, 'timezone': 'Asia/Seoul'}
 
     def propose(self, text, request_id=None, now=None, order_ref=None, event_id=None, original_text=None,
-                business_call=None, expected_release=None):
+                business_call=None, expected_release=None, preserve_pending=False):
         parsed = self.parse(text, now)
         if parsed['status'] != 'ready':
             return {**parsed, 'command_id': None, 'state': self.state()}
@@ -289,6 +289,10 @@ class Engine:
                 result = {'status': command['status'], 'command_id': command['id'], 'proposal': command['proposal'], 'repeated': True}
             else:
                 superseded = [r['id'] for r in con.execute("SELECT id FROM commands WHERE status='pending'")]
+                if preserve_pending and superseded:
+                    con.commit()
+                    return {'status':'pending_conflict','reason':'현재 승인 대기 중인 기존 변경안을 먼저 검토하세요.',
+                            'command_id':None,'state':self.state()}
                 con.execute("UPDATE commands SET status='stale' WHERE status='pending'")
                 project['revision'] += 1
                 self._save_project(con, project)

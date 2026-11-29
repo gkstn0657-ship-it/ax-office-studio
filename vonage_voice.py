@@ -257,6 +257,10 @@ class VonageVoice:
                     received_at REAL NOT NULL, account_digest TEXT NOT NULL, signature_verified INTEGER NOT NULL,
                     response TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS vonage_owner_calendar (
+                    task_id TEXT PRIMARY KEY, earliest TEXT NOT NULL, review_event INTEGER UNIQUE,
+                    decision_event INTEGER UNIQUE
+                );
             """)
         try:
             self.path.chmod(0o600)
@@ -305,7 +309,7 @@ class VonageVoice:
                 "live_dispatch": bool(row["live_dispatch"])}
 
     def start(self, task_id, destination_e164, *, operator_id, request_id,
-              contact_authorized=False, explicit_request=False, agenda=""):
+              contact_authorized=False, explicit_request=False, agenda="", calendar_test_from=None):
         if explicit_request is not True or contact_authorized is not True:
             raise VoiceSecurityError("운영자가 해당 업무의 지정 연락처 발신을 직접 승인해야 합니다.")
         if not isinstance(operator_id, str) or not operator_id.strip() or len(operator_id) > 160:
@@ -319,14 +323,18 @@ class VonageVoice:
             raise VoiceError("허용 국가의 수신 번호 하나를 국제 E.164 형식으로 지정하세요.")
         if not isinstance(agenda, str) or len(agenda) > 1500:
             raise VoiceError("통화 안건은 1500자 이내로 입력하세요.")
+        if calendar_test_from is not None:
+            calendar_test_from = datetime.strptime(calendar_test_from, "%Y-%m-%d").date().isoformat()
         self.config.validate(outbound=True)
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT * FROM vonage_calls WHERE task_id=? OR request_id=?", (task_id, request_id)).fetchall()
             if existing:
                 row = existing[0]
+                review = db.execute("SELECT earliest FROM vonage_owner_calendar WHERE task_id=?", (task_id,)).fetchone()
                 if (len(existing) != 1 or row["task_id"] != task_id or row["operator_id"] != operator_id
-                        or row["destination"] != destination_e164 or row["agenda"] != self._scrub(agenda)):
+                        or row["destination"] != destination_e164 or row["agenda"] != self._scrub(agenda)
+                        or (review[0] if review else None) != calendar_test_from):
                     raise VoiceSecurityError("이미 사용한 업무·요청의 연락처나 안건을 바꿀 수 없습니다.")
                 return self._receipt(row, True)
             now = self.clock()
@@ -340,9 +348,14 @@ class VonageVoice:
             db.execute("INSERT INTO vonage_calls(task_id,request_id,operator_id,destination,agenda,callback_token,dispatch_status,created_at,updated_at,live_dispatch) VALUES(?,?,?,?,?,?,'dispatching',?,?,?)",
                        (task_id, request_id, operator_id, destination_e164, self._scrub(agenda), secrets.token_urlsafe(32), now, now, int(self.live_transport)))
             row = db.execute("SELECT * FROM vonage_calls WHERE task_id=?", (task_id,)).fetchone()
+            if calendar_test_from is not None:
+                db.execute("INSERT INTO vonage_owner_calendar(task_id,earliest) VALUES(?,?)",(task_id,calendar_test_from))
         try:
             token = application_jwt(self.config, int(self.clock()))
             greeting = "안녕하세요. 저는 업무 일정 조율을 돕는 인공지능 비서입니다. " + row["agenda"] + " 가능한 날짜와 시각을 확인하고 싶습니다. 통화가 어려우시면 통화 종료라고 말씀해 주세요. 일정이나 비용은 담당자의 별도 승인 전에는 확정되지 않습니다."
+            if calendar_test_from:
+                day=datetime.fromisoformat(calendar_test_from)
+                greeting=f"안녕하세요. AX 인공지능 일정 비서입니다. 본인이 신청한 구글 캘린더 연동 시험 전화입니다. {day.month}월 {day.day}일 이후 가능한 날짜와 시간을 말씀해 주세요. 시간을 다시 확인한 뒤, 비공개 검증 일정 등록을 별도로 여쭙겠습니다."
             payload = {"to": [{"type": "phone", "number": destination_e164[1:]}],
                        "random_from_number": True, "event_url": [self._url("event", row)],
                        "event_method": "POST", "length_timer": self.config.max_call_seconds,
@@ -407,6 +420,13 @@ class VonageVoice:
         date = datetime.fromisoformat(proposed)
         return f"한국 시간 {date.year}년 {date.month}월 {date.day}일 {date.hour}시 {date.minute}분으로 이해했습니다. 이 일정 후보가 맞으면 네 또는 1번, 틀리면 아니요 또는 2번으로 알려 주세요."
 
+    @staticmethod
+    def _calendar_question(proposed):
+        day=datetime.fromisoformat(proposed)
+        return (f"한국 시간 {day.year}년 {day.month}월 {day.day}일 {day.hour}시 {day.minute}분에 "
+                "내 구글 캘린더에 루멘 미니 촬영 검증 일정을 등록하거나 기존 검증 일정을 이 시각으로 변경합니다. "
+                "초대 발송과 비용 결제는 없습니다. 이를 승인하시면 일정 등록을 승인합니다, 라고 말씀해 주세요. 거절하려면 아니요라고 말씀해 주세요.")
+
     def webhook(self, kind, raw_body: bytes, authorization: str, query=""):
         if kind not in ("input", "event"):
             raise VoiceSecurityError("허용하지 않은 전화 콜백 경로입니다.")
@@ -442,8 +462,10 @@ class VonageVoice:
                 return _json(previous[0]["response"])
             db.execute("UPDATE vonage_calls SET call_id=?,updated_at=? WHERE task_id=?", (call_id, self.clock(), task_id))
             stage, proposal = row["stage"], row["proposal"]
+            review=db.execute("SELECT * FROM vonage_owner_calendar WHERE task_id=?", (task_id,)).fetchone()
             transcript, new_turn = _json(row["transcript"]), row["turn"]
             confirmed_now = False
+            review_now = decision_now = False
             if kind == "event":
                 allowed = {"started", "ringing", "answered", "machine", "completed", "busy", "cancelled", "failed", "rejected", "timeout", "unanswered"}
                 status = body.get("status")
@@ -472,6 +494,17 @@ class VonageVoice:
                     stage, message, done = "incomplete", "일정을 확실히 확인하지 못했습니다. 담당자에게 전달하겠습니다.", True
                 elif re.search(r"통화\s*종료|전화\s*끊|연락하지|전화하지|취소", text) or stage == "collect" and no:
                     stage, message, done = "declined", "알겠습니다. 이 통화는 종료하고 다시 자동 발신하지 않겠습니다.", True
+                elif stage == "calendar_review" and review:
+                    if normalized in {"일정등록을승인합니다", "일정등록승인합니다", "일정등록을승인해요"} and not digits:
+                        stage, confirmed_now, decision_now = "confirmed", True, True
+                        message, done = "검증 일정 등록 승인을 받았습니다. 반영 후 구글 캘린더에서 원본을 확인하겠습니다.", True
+                    elif no or digits == "2" or re.search("거절|승인하지|승인안",normalized):
+                        stage, message, done = "declined", "검증 일정을 등록하지 않겠습니다. 감사합니다.", True
+                    else:
+                        message,done=self._calendar_question(proposal),False
+                elif stage == "confirm" and review and ((yes and not digits) or (not text and digits == "1")):
+                    stage, review_now = "calendar_review", True
+                    message, done = self._calendar_question(proposal), False
                 elif stage == "confirm" and ((yes and not digits) or (not text and digits == "1")):
                     stage, confirmed_now = "confirmed", True
                     message, done = "확인한 일정 후보를 기록했습니다. 담당자의 별도 승인 전에는 일정 변경이나 비용 처리가 확정되지 않습니다. 감사합니다.", True
@@ -491,7 +524,10 @@ class VonageVoice:
                         message, done = self._scrub(answer) + " 가능한 날짜와 시각도 알려 주세요.", False
                     else:
                         candidate = self._parse(text) if text else None
-                        if candidate:
+                        if candidate and review and candidate[:10] < review["earliest"]:
+                            stage,proposal="collect",""
+                            message,done=review["earliest"]+" 이후의 가능한 촬영 날짜와 시각을 말씀해 주세요.",False
+                        elif candidate:
                             proposal, stage = candidate, "confirm"
                             message, done = self._confirmation(proposal), False
                         else:
@@ -504,6 +540,10 @@ class VonageVoice:
                            (stage, proposal, _canonical(transcript), new_turn, int(confirmed_now), self.clock(), task_id))
             cursor = db.execute("INSERT INTO vonage_webhooks(jti,event_key,task_id,call_id,kind,turn,body_hash,token_hash,issued_at,received_at,account_digest,signature_verified,response) VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?)",
                                 (checked["jti"], event_key, task_id, call_id, kind, turn, checked["body_hash"], checked["token_hash"], checked["issued_at"], self.clock(), checked["account_digest"], _canonical(response)))
+            if review_now:
+                db.execute("UPDATE vonage_owner_calendar SET review_event=? WHERE task_id=?",(cursor.lastrowid,task_id))
+            if decision_now:
+                db.execute("UPDATE vonage_owner_calendar SET decision_event=? WHERE task_id=?",(cursor.lastrowid,task_id))
             if confirmed_now:
                 db.execute("UPDATE vonage_calls SET confirmed_event=? WHERE task_id=?", (cursor.lastrowid, task_id))
                 fresh = db.execute("SELECT * FROM vonage_calls WHERE task_id=?", (task_id,)).fetchone()
@@ -540,6 +580,27 @@ class VonageVoice:
         """For the Google approval path: injected test transports are rejected."""
         _, proof = self._verified(_uuid(call_id), task_id, True)
         return self._public_proof(proof)
+
+    def is_owner_calendar_test(self, task_id):
+        with self._db() as db:
+            return bool(db.execute("SELECT 1 FROM vonage_owner_calendar WHERE task_id=?",(task_id,)).fetchone())
+
+    def owner_calendar_approved(self, call_id, task_id):
+        row,proof=self._verified(_uuid(call_id), task_id, True)
+        with self._db() as db:
+            events=db.execute("""
+                SELECT first.turn AS asked, last.turn AS approved, first.response, last.id AS decision,
+                       first.account_digest AS first_account, last.account_digest AS last_account
+                FROM vonage_owner_calendar consent
+                JOIN vonage_webhooks first ON first.id=consent.review_event
+                JOIN vonage_webhooks last ON last.id=consent.decision_event
+                WHERE consent.task_id=? AND first.task_id=consent.task_id AND last.task_id=first.task_id
+                AND first.call_id=? AND last.call_id=first.call_id AND first.kind='input' AND last.kind='input'
+                AND first.signature_verified=1 AND last.signature_verified=1
+            """,(task_id,row["call_id"])).fetchone()
+        return bool(events and events["asked"] < events["approved"] and events["decision"]==proof["webhook_record_id"]
+                    and events["first_account"]==events["last_account"]
+                    and _json(events["response"])[0]["text"]==self._calendar_question(proof["proposed_at"]))
 
     @staticmethod
     def _public_proof(proof):

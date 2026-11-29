@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AX Office · 운영 현황</title>
+  <link rel="stylesheet" href="/status/style.css">
+</head>
+<body>
+  <header><div class="shell bar">
+    <a class="brand" href="/status" aria-label="AX Office 운영 현황"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>AX <b>OFFICE</b></a>
+    <span class="area">운영 현황</span>
+    <a class="minor" href="/">업무 콘솔 <span aria-hidden="true">↗</span></a>
+  </div></header>
+  <main class="shell">
+    <section class="intro">
+      <div class="title"><p class="kicker">AX 일정 비서</p><h1>전화·캘린더<br>연동 현황</h1></div>
+      <div class="summary"><h2>$headline</h2><p>$note</p><div class="intro-links">
+        <a class="button" href="/">업무 콘솔 열기 <span aria-hidden="true">→</span></a><a class="text-link" href="/status">상태 새로 조회 <span aria-hidden="true">↻</span></a>
+      </div></div>
+    </section>
+    <div class="grid">
+      <section class="panel live"><div class="panel-heading"><div><h2>실제 업무 진행</h2><p>최근 발신 건에 연결된 승인과 원본 기록</p></div></div>
+        <ol class="steps">$cards</ol>
+        <div class="updated"><span class="dot"></span>이 PC에서 조회 <time>$checked KST</time></div>
+      </section>
+      <aside class="panel demo"><div class="demo-cover"><img src="/status/phone.webp" alt="코발트색 수화기"></div>
+        <div class="demo-body"><h2>공개 시뮬레이션</h2>
+          <p>루멘 미니 출시가 연기됐을 때, 외주 촬영 시간을 조율하고 변경 비용을 검토하는 과정을 체험합니다.</p>
+          <a class="demo-link" href="$public/#experience" target="_blank" rel="noopener noreferrer">가상 통화 체험하기 <span aria-hidden="true">↗</span></a>
+          <dl class="facts">$facts</dl>
+          <small>공개 버전 검증일 $released</small>
+        </div>
+      </aside>
+    </div>
+    <section class="resources"><h2>구현 자료와 검증 기록</h2><div class="resources-grid">
+      <a href="/status/design" target="_blank" rel="noopener"><span>사이트 설계·배포</span><small>구성, 디자인과 운영 절차</small></a>
+      <a href="/status/phone-guide" target="_blank" rel="noopener"><span>업무 전화 연결 안내</span><small>회선과 한국어 콜백 설정</small></a>
+      <a href="/status/verification" target="_blank" rel="noopener"><span>공개 사이트 검증 기록</span><small>승인·거절, 비용과 일정 재조회</small></a>
+      <a href="/status/desktop" target="_blank" rel="noopener"><span>승인 결과 화면</span><small>데스크톱 시연 캡처</small></a>
+    </div></section>
+  </main>
+</body>
+</html>
