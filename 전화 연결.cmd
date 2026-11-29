@@ -7,6 +7,10 @@ if not exist "%ax_python%" (
   pause
   exit /b 1
 )
-"%ax_python%" -X utf8 "%~dp0business_setup_ui.py"
+if /I "%~1"=="--owner-trial" (
+  "%ax_python%" -X utf8 "%~dp0business_setup_ui.py" --owner-trial
+) else (
+  "%ax_python%" -X utf8 "%~dp0business_setup_ui.py"
+)
 if errorlevel 1 pause
 endlocal

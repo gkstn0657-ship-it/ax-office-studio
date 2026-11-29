@@ -47,8 +47,10 @@ def _update(change):
     with closing(sqlite3.connect(path, timeout=10)) as db, db:
         db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS intake(id INTEGER PRIMARY KEY CHECK(id=1),capsule BLOB NOT NULL)')
-        draft = change(_read(db))
-        _store(db, draft)
+        original = _read(db)
+        draft = change(original)
+        if draft != original:
+            _store(db, draft)
         return draft
 
 
@@ -60,6 +62,14 @@ def _load():
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intake'").fetchone():
             return {}
         return _read(db)
+
+
+def _designated_draft(old, destination, contact, agenda):
+    if old.get('release'):
+        raise IntakeError('이미 발신 접수를 시도한 건입니다. 기존 통화의 결과를 먼저 확인하세요.')
+    return {'request_id':old.get('request_id') or str(uuid.uuid4()), 'destination':destination,
+            'owner_calendar_test':True,
+            'contact':contact.strip(), 'agenda':agenda.strip(), 'contact_authorized':True}
 
 
 def designate(number, contact, agenda, authorized):
@@ -74,13 +84,7 @@ def designate(number, contact, agenda, authorized):
     for value, limit in ((contact, 100), (agenda, 350)):
         if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit:
             raise IntakeError('호칭과 통화 목적을 확인하세요.')
-    def update(old):
-        if old.get('release'):
-            raise IntakeError('이미 발신 접수를 시도한 건입니다. 기존 통화의 결과를 먼저 확인하세요.')
-        return {'request_id':old.get('request_id') or str(uuid.uuid4()), 'destination':destination,
-                'owner_calendar_test':True,
-                'contact':contact.strip(), 'agenda':agenda.strip(), 'contact_authorized':True}
-    _update(update)
+    _update(lambda old: _designated_draft(old, destination, contact, agenda))
     return {'recipient_saved': True, 'dispatch_attempted':False}
 
 

@@ -14,6 +14,10 @@
 
 Vonage 대시보드에서 아직 충전하지 않은 체험 계정임을 확인했다면 **전화 연결.cmd**에서 체험 계정 확인란을 선택하고 **Vonage 가입 때 등록한 본인 번호**를 저장하세요. 공식 체험 통화는 Voice API의 발신번호 `123456789`를 사용합니다. 한국 수신 가능 여부, 잔여 체험 크레딧과 적용 요금은 해당 계정에서 확인해야 합니다. [Vonage 공식 체험 통화 안내](https://developer.vonage.com/en/voice/voice-api/getting-started?lang=using-dashboard)
 
+첫 설정에서 대시보드의 Voice Application과 가입번호를 이미 확인했다면 `전화 연결.cmd --owner-trial`로 **본인 검증 통화 설정**을 엽니다. Signature Secret과 본인 번호를 입력하고 한 통에 동의하면 회선과 테스트 요청이 함께 저장됩니다. 기존 테스트 요청이 있으면 번호 끝자리를 보여 줍니다. 저장 후 발신은 기존 개인 콘솔에서 별도로 진행합니다.
+
+이 단축 모드는 현재 프로세스에서 `VONAGE_APPLICATION_ID`, `VONAGE_API_KEY`, `AX_TRIAL_NUMBER_NONCE`, `AX_TRIAL_NUMBER_SHA256`을 받습니다. nonce는 32~128자리 16진수 문자열입니다. SHA-256은 그 문자열과 콜론, 가입번호의 국제 형식(`+82…`)을 차례로 붙인 ASCII 바이트에서 계산한 64자리 16진수입니다. 개인키 위치는 `%LOCALAPPDATA%\AXOffice\vonage-voice-app\private.pem`입니다. Signature Secret은 Windows 설정창의 마스킹 입력란에 직접 입력합니다.
+
 **테스트 수신번호 입력.cmd**에서 같은 번호로 이번 검증 건을 신청하세요. 한국어 통화에서 제안 시각을 확인한 뒤 별도로 “일정 등록을 승인합니다”라고 답하면 해당 건의 비공개 Google 테스트 일정에 승인을 적용할 수 있습니다. 용도가 다른 업무 요청이나 다른 수신번호는 로컬에서 거절됩니다.
 
 `auto`는 이미 설치한 공식 cloudflared로 **콜백 전용 127.0.0.1:8766**에 연결하는 임시 HTTPS 주소를 첫 발신 시 준비합니다. 별도 도메인·Cloudflare 로그인은 필요하지 않습니다. 운영 화면 8765와 실발신 API는 이 터널에 연결하지 않습니다. 임시 주소는 시험용이며 앱 종료 시 이 앱이 시작한 릴레이만 종료합니다. 주소가 바뀌고 가동 시간 보장이 없으므로 장기간 운영에는 소유한 안정적인 HTTPS 콜백 origin을 지정해야 합니다. cloudflared가 없거나 현재 사용자에게 실행 권한이 없으면 자동 연결은 준비되지 않습니다. [공식 Quick Tunnel 안내](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)

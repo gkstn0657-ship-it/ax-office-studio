@@ -43,7 +43,7 @@ def saved_settings():
         raise ValueError('이 Windows 계정에서 회선 설정 파일을 다시 저장하세요.') from err
 
 
-def save_settings(values):
+def save_settings(values, *, create_only=False):
     from phone_setup import _dpapi
     configured_line(values).validate(outbound=True)
     if len(values.get('AX_VOICE_OPERATOR_TOKEN', '')) < 16:
@@ -53,6 +53,13 @@ def save_settings(values):
     temp = path.with_suffix('.' + secrets.token_hex(8) + '.tmp')
     try:
         temp.write_bytes(_dpapi(json.dumps(values).encode()))
+        if create_only:
+            identity = temp.stat()
+            if os.name == 'nt':
+                os.rename(temp, path)  # Windows rename fails atomically when the destination exists.
+            else:
+                os.link(temp, path)
+            return identity
         os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
