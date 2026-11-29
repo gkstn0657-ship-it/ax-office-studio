@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+data/
+state/
+*.sqlite*
+.env*
+oauth*.json
+token*.json
+client_secret*.json
+*.pem
+*.key
+*.dpapi
+

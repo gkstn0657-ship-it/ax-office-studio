@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f3">
+  <meta name="description" content="대화, 조건 판단, 승인, 캘린더를 연결하는 AX Office. 출시 연기 대응 프로젝트의 통화 조율 과정을 직접 체험해 보세요.">
+  <title>AX Office · 촬영 일정 조율</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./ui.js" type="module"></script>
+</head>
+<body>
+  <svg class="symbol-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="icon-phone" viewBox="0 0 24 24"><path d="M8 3H4.5A1.5 1.5 0 0 0 3 4.7 18.7 18.7 0 0 0 19.3 21a1.5 1.5 0 0 0 1.7-1.5V16l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5Z"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24"><path d="m11 4-6 5H2v6h3l6 5V4Zm5 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5m10.4-5a8 8 0 0 0-13-2M4.6 17a8 8 0 0 0 13 2"/></symbol>
+  </defs></svg>
+  <a class="skip" href="#experience">체험 콘솔로 이동</a>
+  <header class="site-header">
+    <div class="header-inner shell">
+      <a class="wordmark" href="#top" aria-label="AX Office 처음으로"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>AX <b>Office</b></span></a>
+      <nav aria-label="주 메뉴">
+        <a href="#film">시연 영상</a><a href="#project">프로젝트</a>
+        <a class="nav-try" href="#experience">직접 체험</a>
+      </nav>
+    </div>
+  </header>
+  <main id="top">
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-art" aria-hidden="true"><img class="hero-image" src="./hero.webp" alt="" width="1200" height="800" fetchpriority="high"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="signal-dot" aria-hidden="true"></span> 루멘 미니 · 출시 연기 대응</p>
+        <h1 id="hero-title">전화 한 통으로<br><span>촬영 일정 조율.</span></h1>
+        <p class="hero-description">출시일이 바뀌면 비서가 촬영팀에 대체 시간을 묻습니다. 담당자가 시각과 비용을 승인하면 촬영 일정이 바뀝니다.</p>
+        <div class="hero-actions">
+          <a class="button dark" href="#film" data-play-film><svg aria-hidden="true"><use href="#icon-play"/></svg>시연 영상 보기</a>
+          <a class="button light" href="#experience">가상 통화 체험하기</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="film-section shell" id="film" aria-labelledby="film-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">시연 영상</p><h2 id="film-title">촬영 일정을 바꾸는 과정</h2></div>
+        <p>공개 체험 화면에서 통화를 시작하고, 회신을 확인하고, 변경 결과를 조회하는 과정을 담았습니다.</p>
+      </div>
+      <div class="film-theater">
+        <div class="player-wrap">
+          <video id="demo-film" controls playsinline preload="none" poster="/media/poster.webp" aria-label="루멘 미니 업무 자동화 시연 영상" aria-describedby="film-title">
+            <source src="/media/ax-office-demo.mp4" type="video/mp4">
+            <track kind="captions" src="/media/demo.ko.vtt" srclang="ko" label="한국어">
+            <a href="/media/ax-office-demo.mp4">시연 영상 열기</a>
+          </video>
+          <div class="film-error" id="film-error" role="status" hidden><p>영상을 불러올 수 없습니다.</p><a href="/media/ax-office-demo.mp4">영상 파일 직접 열기</a></div>
+        </div>
+        <aside class="chapter-panel" aria-labelledby="chapters-title">
+          <div class="chapter-heading"><h3 id="chapters-title">장면 선택</h3><span id="film-duration" aria-label="전체 영상 길이 1분 13초">1:13</span></div>
+          <ol class="chapter-list" id="film-chapters">
+            <li><button type="button" data-chapter="0"><time>0:00</time><span>출시 연기 상황</span></button></li>
+            <li><button type="button" data-chapter="10.4"><time>0:10</time><span>업체 선택과 통화 시작</span></button></li>
+            <li><button type="button" data-chapter="20.1"><time>0:20</time><span>일정과 비용 문의</span></button></li>
+            <li><button type="button" data-chapter="36.1"><time>0:36</time><span>대체 시간 재확인</span></button></li>
+            <li><button type="button" data-chapter="46.6"><time>0:46</time><span>담당자 승인</span></button></li>
+            <li><button type="button" data-chapter="57.3"><time>0:57</time><span>캘린더 결과 조회</span></button></li>
+          </ol>
+          <a href="#experience" class="theater-try">같은 화면 직접 체험</a>
+        </aside>
+      </div>
+    </section>
+
+    <section class="case-section shell" id="project" aria-labelledby="project-title">
+      <div class="case-copy"><p class="section-kicker">프로젝트</p><h2 id="project-title">루멘 미니<br> 출시 연기 대응</h2>
+        <p>출시일이 미뤄졌습니다. 두 일정에 필요한 제품이 달라 촬영팀의 시간만 다시 조율합니다.</p>
+        <dl class="project-dates"><div><dt>출시일 변경</dt><dd id="story-release">일정 조회 중</dd></div><div><dt>촬영 후보 예시</dt><dd id="hero-preview-date">일정 조회 중</dd></div></dl>
+      </div>
+      <div class="case-transitions" id="approach" aria-label="일정별 처리">
+        <article><span class="case-icon"><svg aria-hidden="true"><use href="#icon-calendar"/></svg></span><div><h3>고객사 영업 시연</h3><p>기존 시제품으로 진행할 수 있습니다.</p></div><span class="case-outcome keep">일정 유지</span></article>
+        <article><span class="case-icon accent"><svg aria-hidden="true"><use href="#icon-phone"/></svg></span><div><h3>외주 촬영</h3><p>최종 양산품이 필요해 출시 이후의 시간을 확인합니다.</p></div><span class="case-outcome change">재조율</span></article>
+      </div>
+    </section>
+
+    <section class="experience-section" id="experience" aria-labelledby="experience-title">
+      <div class="shell">
+        <div class="section-heading">
+          <div><p class="section-kicker">직접 체험</p><h2 id="experience-title">일정 조율 콘솔</h2></div>
+          <p>가상 촬영팀 역할로 답한 뒤 담당자 입장에서 변경안을 검토하세요. 공개 체험은 방문자별 가상 일정으로 진행합니다.</p>
+        </div>
+        <p class="simulation-label">공개 체험 · 가상 시뮬레이션</p>
+      <div class="workbench" id="workbench">
+        <div class="workbench-toolbar"><div class="workspace-name"><span class="workspace-symbol" aria-hidden="true">L</span><div><strong>루멘 미니</strong><span>출시 일정 조율 워크스페이스</span></div></div><button class="icon-button reset-button" id="reset-demo" type="button"><svg><use href="#icon-refresh"/></svg><span>처음부터</span></button></div>
+        <div class="console-layout">
+          <aside class="context-panel" aria-label="체험 업무 설정">
+            <p class="panel-eyebrow">이번에 조율할 업무</p><h3>외주 촬영 일정</h3><p class="context-summary">최종 양산품을 사용하는 촬영입니다. 변경된 출시일 이후로 예약을 조율합니다.</p>
+            <label class="field-label" for="contact-name">가상 상대 이름</label><input id="contact-name" class="text-input" maxlength="24" value="루멘 촬영팀" autocomplete="off" placeholder="가상 업체명을 입력하세요">
+            <label class="field-label" for="order-ref">촬영 발주서</label><select id="order-ref"><option value="AX-PO-1128">AX-PO-1128 · 12만 원</option><option value="AX-LUMENFILM01">AX-LUMENFILM01 · 15만 원</option></select>
+            <div class="release-summary"><span>변경된 출시일</span><strong id="release-date">일정을 준비하고 있습니다</strong></div>
+            <button class="button primary start-button" id="start-call" type="button"><svg><use href="#icon-phone"/></svg><span>가상 통화 시작</span></button>
+            <p class="privacy-note">전화번호 대신 가상 업체명만 사용합니다.</p>
+          </aside>
+          <section class="conversation-panel" aria-label="촬영팀과의 가상 대화">
+            <div class="conversation-head"><div><span class="conversation-indicator" id="conversation-indicator"></span><h3 id="conversation-title">연락 준비</h3></div><button class="sound-button" id="sound-toggle" type="button" aria-pressed="false" title="한국어 합성 음성으로 고정된 통화 안내를 듣습니다. 실제 전화 녹음이 아닙니다."><svg><use href="#icon-volume"/></svg><span>통화 안내 듣기</span></button></div>
+            <div class="conversation-log" id="conversation-log" role="log" aria-live="polite" aria-relevant="additions"><div class="conversation-empty"><span class="empty-voice"><svg><use href="#icon-wave"/></svg></span><strong>다음 일정을 함께 찾아봅니다.</strong><p>가상 통화를 시작하면 비서가 촬영팀에<br>가능한 일시를 묻습니다.</p></div></div>
+            <div class="suggestions" id="suggestions" aria-label="예시 질문"><button type="button" data-suggestion="agenda" disabled>예정된 일정은?</button><button type="button" data-suggestion="fee" disabled>변경 수수료는?</button><button type="button" data-suggestion="time" disabled>대체 시간 제안</button></div>
+            <form id="reply-form" class="reply-form"><label class="sr-only" for="reply-text">촬영팀의 회신</label><textarea id="reply-text" rows="2" maxlength="600" placeholder="가상 통화를 시작한 뒤 촬영팀 역할로 답해 보세요." disabled></textarea><div class="reply-actions"><span id="reply-hint">예: 금요일 오후 2시 30분 가능합니다</span><button type="submit" class="send-button" id="send-reply" disabled aria-label="회신 전달"><span>전달</span></button></div></form>
+          </section>
+          <aside class="result-panel" aria-label="변경 승인과 결과">
+            <div class="review-heading"><h3>변경 승인</h3><span class="review-state" id="review-state">제안 대기</span></div>
+            <div id="review-body" class="review-body"><div class="review-empty"><span class="receipt-line"></span><span class="receipt-line short"></span><span class="receipt-line"></span><p>회신을 재확인하면<br>변경할 일시와 비용이 표시됩니다.</p></div></div>
+            <div id="approval-actions" class="approval-actions" hidden><button id="reject-change" type="button">거절</button><button id="approve-change" class="button primary" type="button">비용 승인</button></div>
+            <div class="result-calendar"><div><svg><use href="#icon-calendar"/></svg><h4>촬영 일정</h4></div><strong id="shooting-date">기존 일정 확인 중</strong><span id="calendar-state">확정 전에는 변경되지 않습니다</span></div>
+          </aside>
+        </div>
+        <div class="activity-bar"><span>처리 기록</span><p id="latest-activity" role="status">가상 통화를 시작해 보세요.</p><button id="toggle-history" type="button" aria-expanded="false" aria-controls="history-panel">전체 보기</button></div>
+        <ol class="history-panel" id="history-panel" hidden></ol>
+      </div>
+      <p class="console-feedback" id="console-feedback" role="status"></p>
+      <p class="experience-note">이 체험의 대화와 일정은 방문자별 가상 데이터입니다. 마이크는 누를 때만 브라우저 음성 인식 서비스를 사용하며, 인식된 문장을 확인한 뒤 전달할 수 있습니다.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer shell">
+    <a class="wordmark" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>AX <b>Office</b></span></a>
+    <a href="#top">처음으로 ↑</a>
+  </footer>
+</body>
+</html>
