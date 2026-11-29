@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f9fc">
+  <meta name="theme-color" content="#f6f6f3">
   <meta name="description" content="대화, 조건 판단, 승인, 캘린더를 연결하는 AX Office. 출시 연기 대응 프로젝트의 통화 조율 과정을 직접 체험해 보세요.">
-  <title>AX Office — 대화에서 업무의 끝까지</title>
+  <title>AX Office · 촬영 일정 조율</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./ui.js" type="module"></script>
 </head>
@@ -23,51 +23,74 @@
   <a class="skip" href="#experience">체험 콘솔로 이동</a>
   <header class="site-header">
     <div class="header-inner shell">
-      <a class="wordmark" href="#top" aria-label="AX Office 처음으로"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>AX <b>OFFICE</b></span></a>
-      <nav aria-label="주 메뉴"><a href="#project">프로젝트</a><a href="#approach">작동 방식</a><a class="nav-try" href="#experience">직접 체험하기</a></nav>
+      <a class="wordmark" href="#top" aria-label="AX Office 처음으로"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>AX <b>Office</b></span></a>
+      <nav aria-label="주 메뉴">
+        <a href="#film">시연 영상</a><a href="#project">프로젝트</a>
+        <a class="nav-try" href="#experience">직접 체험</a>
+      </nav>
     </div>
   </header>
-
   <main id="top">
     <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-art" aria-hidden="true"><img class="hero-image" src="./hero.webp" alt="" width="1200" height="800" fetchpriority="high"></div>
       <div class="hero-copy">
-        <p class="eyebrow"><span class="tiny-line"></span> AUTOMATION, WITH CONTEXT</p>
-        <h1 id="hero-title">말로 시작해서,<br><span>업무의 끝까지.</span></h1>
-        <p class="hero-description">일정이 바뀌는 순간, 연락부터 조건 확인과 승인까지.<br class="desktop-break"> 흩어진 업무를 하나의 흐름으로 연결합니다.</p>
-        <div class="hero-actions"><a class="button primary" href="#experience">가상 통화 체험하기</a><a class="text-link" href="#project">프로젝트 살펴보기</a></div>
-        <div class="hero-note"><span class="mini-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><p>직접 만든 업무 비서를, 직접 사용해 보세요.</p></div>
-      </div>
-      <div class="hero-visual">
-        <div class="image-stage"><img class="hero-image" src="./hero.webp" alt="코발트색 전화기로 표현한 대화형 업무 비서" fetchpriority="high"><div class="image-fallback" aria-hidden="true"><div class="phone-outline"><svg><use href="#icon-phone"/></svg></div></div></div>
-        <div class="preview-note"><div class="preview-icon"><svg><use href="#icon-calendar"/></svg></div><div><span>촬영팀의 회신에서 일정 후보 확인</span><strong id="hero-preview-date">다음 가능한 시간을 찾아서</strong></div><span class="preview-check"><svg><use href="#icon-check"/></svg></span></div>
-        <div class="visual-corner" aria-hidden="true">대화 <span>·</span> 판단 <span>·</span> 실행</div>
+        <p class="eyebrow"><span class="signal-dot" aria-hidden="true"></span> 루멘 미니 · 출시 연기 대응</p>
+        <h1 id="hero-title">전화 한 통으로<br><span>촬영 일정 조율.</span></h1>
+        <p class="hero-description">출시일이 바뀌면 비서가 촬영팀에 대체 시간을 묻습니다. 담당자가 시각과 비용을 승인하면 촬영 일정이 바뀝니다.</p>
+        <div class="hero-actions">
+          <a class="button dark" href="#film" data-play-film><svg aria-hidden="true"><use href="#icon-play"/></svg>시연 영상 보기</a>
+          <a class="button light" href="#experience">가상 통화 체험하기</a>
+        </div>
       </div>
     </section>
 
-    <div class="project-strip shell"><p>FEATURED PROJECT</p><strong>출시 연기 대응 에이전트</strong><span>대화형 일정 조율 <i></i> 승인과 실행 연결</span></div>
-
-    <section class="project-section shell section-space" id="project" aria-labelledby="project-title">
-      <div class="section-intro"><p class="eyebrow">일하는 흐름을 설계합니다</p><h2 id="project-title">일정 하나가 바뀌면,<br>다음 일도 달라집니다.</h2></div>
-      <div class="project-description"><p>제품 ‘루멘 미니’의 출시가 늦어졌습니다. 영업 시연은 기존 시제품으로 진행할 수 있지만, 외주 촬영에는 최종 양산품이 필요합니다.</p><p>업무 비서는 이 차이를 읽고 촬영팀에 대체 시간을 묻습니다. 답변에서 일시를 확인하고, 수수료 승인을 받은 뒤 일정을 변경합니다.</p><p class="context-label">루멘 미니는 기능 설명을 위한 가상 프로젝트입니다.</p></div>
-      <div class="impact-board">
-        <div class="impact-head"><span>상황</span><p>루멘 미니 출시일 변경</p><strong id="story-release">출시 일정 연기</strong></div>
-        <div class="impact-row"><span class="impact-icon"><svg><use href="#icon-calendar"/></svg></span><div><strong>고객사 영업 시연</strong><p>기존 시제품으로 진행 가능</p></div><span class="outcome keep">기존 일정 유지</span></div>
-        <div class="impact-row"><span class="impact-icon cobalt"><svg><use href="#icon-phone"/></svg></span><div><strong>외주 촬영</strong><p>최종 양산품이 필요해 촬영팀과 대체 일정 조율</p></div><span class="outcome coordinate">연락과 승인 필요</span></div>
+    <section class="film-section shell" id="film" aria-labelledby="film-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">시연 영상</p><h2 id="film-title">촬영 일정을 바꾸는 과정</h2></div>
+        <p>공개 체험 화면에서 통화를 시작하고, 회신을 확인하고, 변경 결과를 조회하는 과정을 담았습니다.</p>
+      </div>
+      <div class="film-theater">
+        <div class="player-wrap">
+          <video id="demo-film" controls playsinline preload="none" poster="/media/poster.webp" aria-label="루멘 미니 업무 자동화 시연 영상" aria-describedby="film-title">
+            <source src="/media/ax-office-demo.mp4" type="video/mp4">
+            <track kind="captions" src="/media/demo.ko.vtt" srclang="ko" label="한국어">
+            <a href="/media/ax-office-demo.mp4">시연 영상 열기</a>
+          </video>
+          <div class="film-error" id="film-error" role="status" hidden><p>영상을 불러올 수 없습니다.</p><a href="/media/ax-office-demo.mp4">영상 파일 직접 열기</a></div>
+        </div>
+        <aside class="chapter-panel" aria-labelledby="chapters-title">
+          <div class="chapter-heading"><h3 id="chapters-title">장면 선택</h3><span id="film-duration" aria-label="전체 영상 길이 1분 13초">1:13</span></div>
+          <ol class="chapter-list" id="film-chapters">
+            <li><button type="button" data-chapter="0"><time>0:00</time><span>출시 연기 상황</span></button></li>
+            <li><button type="button" data-chapter="10.4"><time>0:10</time><span>업체 선택과 통화 시작</span></button></li>
+            <li><button type="button" data-chapter="20.1"><time>0:20</time><span>일정과 비용 문의</span></button></li>
+            <li><button type="button" data-chapter="36.1"><time>0:36</time><span>대체 시간 재확인</span></button></li>
+            <li><button type="button" data-chapter="46.6"><time>0:46</time><span>담당자 승인</span></button></li>
+            <li><button type="button" data-chapter="57.3"><time>0:57</time><span>캘린더 결과 조회</span></button></li>
+          </ol>
+          <a href="#experience" class="theater-try">같은 화면 직접 체험</a>
+        </aside>
       </div>
     </section>
 
-    <section class="approach-section" id="approach" aria-labelledby="approach-title"><div class="shell">
-      <div class="approach-heading"><p class="eyebrow">하나의 프로젝트에 연결한 기능</p><h2 id="approach-title">대답하는 데서 멈추지 않도록.</h2></div>
-      <div class="approach-columns">
-        <article><span class="module-icon"><svg><use href="#icon-wave"/></svg></span><h3>맥락을 이어가는 대화</h3><p>일정과 비용을 물어보고 대체 시간을 제안할 수 있습니다. 모호한 답변은 다시 확인합니다.</p><span class="module-caption">일정 조회 · 수수료 안내 · 후보 재확인</span></article>
-        <article><span class="module-icon"><svg><use href="#icon-check"/></svg></span><h3>사람이 결정하는 승인</h3><p>확인한 시간과 발주서 비용을 함께 보여줍니다. 담당자가 승인하기 전에는 일정을 확정하지 않습니다.</p><span class="module-caption">원문 보존 · 비용 분리 · 승인과 거절</span></article>
-        <article><span class="module-icon"><svg><use href="#icon-calendar"/></svg></span><h3>결과까지 남기는 실행</h3><p>확정한 시간으로 기존 일정을 변경하고 처리 기록을 남깁니다. 같은 승인을 반복해도 결과는 한 번 반영됩니다.</p><span class="module-caption">원래 일정 유지 · 변경 결과 · 처리 기록</span></article>
+    <section class="case-section shell" id="project" aria-labelledby="project-title">
+      <div class="case-copy"><p class="section-kicker">프로젝트</p><h2 id="project-title">루멘 미니<br> 출시 연기 대응</h2>
+        <p>출시일이 미뤄졌습니다. 두 일정에 필요한 제품이 달라 촬영팀의 시간만 다시 조율합니다.</p>
+        <dl class="project-dates"><div><dt>출시일 변경</dt><dd id="story-release">일정 조회 중</dd></div><div><dt>촬영 후보 예시</dt><dd id="hero-preview-date">일정 조회 중</dd></div></dl>
       </div>
-    </div></section>
+      <div class="case-transitions" id="approach" aria-label="일정별 처리">
+        <article><span class="case-icon"><svg aria-hidden="true"><use href="#icon-calendar"/></svg></span><div><h3>고객사 영업 시연</h3><p>기존 시제품으로 진행할 수 있습니다.</p></div><span class="case-outcome keep">일정 유지</span></article>
+        <article><span class="case-icon accent"><svg aria-hidden="true"><use href="#icon-phone"/></svg></span><div><h3>외주 촬영</h3><p>최종 양산품이 필요해 출시 이후의 시간을 확인합니다.</p></div><span class="case-outcome change">재조율</span></article>
+      </div>
+    </section>
 
-    <section class="experience-section shell section-space" id="experience" aria-labelledby="experience-title">
-      <div class="experience-heading"><div><p class="eyebrow">이제 직접 사용해 보세요</p><h2 id="experience-title">촬영팀과 다음 일정을 잡아볼까요?</h2></div><span class="simulation-label">공개 체험 · 가상 시뮬레이션</span></div>
-      <p class="experience-description">가상 촬영팀 역할로 답해 보세요. 실제 전화나 개인 캘린더에는 연결되지 않습니다.</p>
+    <section class="experience-section" id="experience" aria-labelledby="experience-title">
+      <div class="shell">
+        <div class="section-heading">
+          <div><p class="section-kicker">직접 체험</p><h2 id="experience-title">일정 조율 콘솔</h2></div>
+          <p>가상 촬영팀 역할로 답한 뒤 담당자 입장에서 변경안을 검토하세요. 공개 체험은 방문자별 가상 일정으로 진행합니다.</p>
+        </div>
+        <p class="simulation-label">공개 체험 · 가상 시뮬레이션</p>
       <div class="workbench" id="workbench">
         <div class="workbench-toolbar"><div class="workspace-name"><span class="workspace-symbol" aria-hidden="true">L</span><div><strong>루멘 미니</strong><span>출시 일정 조율 워크스페이스</span></div></div><button class="icon-button reset-button" id="reset-demo" type="button"><svg><use href="#icon-refresh"/></svg><span>처음부터</span></button></div>
         <div class="console-layout">
@@ -97,10 +120,12 @@
       </div>
       <p class="console-feedback" id="console-feedback" role="status"></p>
       <p class="experience-note">이 체험의 대화와 일정은 방문자별 가상 데이터입니다. 마이크는 누를 때만 브라우저 음성 인식 서비스를 사용하며, 인식된 문장을 확인한 뒤 전달할 수 있습니다.</p>
+      </div>
     </section>
-
-    <section class="project-note shell"><div><h2>아이디어를 보여주는 대신,<br>작동하는 흐름을 만듭니다.</h2></div><div><p>AX Office는 출시 연기 대응을 주제로 만든 업무 자동화 프로젝트입니다. 한국어 대화 처리, 조건별 업무 판단, 승인 원장과 캘린더 연결을 함께 설계했습니다.</p><p>공개 체험에서는 대화와 승인 흐름을 살펴볼 수 있습니다. 실제 업무 시스템에 연결할 때는 연락 대상, 실행 권한과 승인 기준을 업무에 맞게 설정합니다.</p></div></section>
   </main>
-  <footer class="site-footer shell"><a class="wordmark" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>AX <b>OFFICE</b></span></a><a href="#experience">가상 통화 체험하기</a></footer>
+  <footer class="site-footer shell">
+    <a class="wordmark" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>AX <b>Office</b></span></a>
+    <a href="#top">처음으로 ↑</a>
+  </footer>
 </body>
 </html>

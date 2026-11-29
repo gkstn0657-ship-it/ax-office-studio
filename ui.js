@@ -194,3 +194,66 @@ if(Rec) {
 }
 const heroImage=document.querySelector('.hero-image');heroImage.addEventListener('error',()=>{heroImage.style.visibility='hidden'});
 restore();render();
+
+const film = $('demo-film');
+const chapters = [...document.querySelectorAll('#film-chapters [data-chapter]')];
+let requestedChapter = null;
+
+function setChapterHighlight() {
+  let current = null;
+  if (film.readyState >= 1) {
+    for (const button of chapters) {
+      if (Number(button.dataset.chapter) <= film.currentTime) current = button;
+    }
+  }
+  for (const button of chapters) {
+    if (button === current) button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+function seekToChapter() {
+  if (requestedChapter === null || film.readyState < 1) return;
+  film.currentTime = requestedChapter;
+  requestedChapter = null;
+  setChapterHighlight();
+}
+
+function playFilm(seconds) {
+  requestedChapter = seconds;
+  seekToChapter();
+  // Calling play() within the click handler also supports mobile playback.
+  film.play().catch(error => {
+    if (error.name === 'NotSupportedError' || film.error) $('film-error').hidden = false;
+  });
+}
+
+for (const button of chapters) {
+  button.addEventListener('click', () => playFilm(Number(button.dataset.chapter)));
+}
+document.querySelector('[data-play-film]').addEventListener('click', () => {
+  playFilm(film.ended ? 0 : null);
+});
+film.addEventListener('loadedmetadata', () => {
+  const duration = Math.floor(film.duration);
+  if (Number.isFinite(duration)) {
+    $('film-duration').textContent = Math.floor(duration/60)+':'+String(duration%60).padStart(2,'0');
+    $('film-duration').setAttribute('aria-label','전체 영상 길이 '+Math.floor(duration/60)+'분 '+duration%60+'초');
+  }
+  $('film-error').hidden = true;
+  seekToChapter();
+  setChapterHighlight();
+});
+film.addEventListener('play', () => {
+  stopMedia();
+  soundEnabled=false;
+  $('sound-toggle').setAttribute('aria-pressed','false');
+  $('sound-toggle').querySelector('span').textContent='통화 안내 듣기';
+});
+film.addEventListener('timeupdate',setChapterHighlight);
+film.addEventListener('seeking',setChapterHighlight);
+film.addEventListener('error', () => { $('film-error').hidden = false; });
+film.querySelector('source').addEventListener('error', () => { $('film-error').hidden = false; });
+for (const control of document.querySelectorAll('a[href="#experience"], #start-call, #sound-toggle')) {
+  control.addEventListener('click', () => { if (!film.paused) film.pause(); });
+}
