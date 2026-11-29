@@ -7,4 +7,7 @@ state/
 oauth*.json
 token*.json
 client_secret*.json
+*.pem
+*.key
+*.dpapi
 

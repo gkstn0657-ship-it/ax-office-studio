@@ -46,13 +46,15 @@ class _BoundCalendarGoogle(GoogleIO):
     OAuth is supplied as a user-approved calendar.events token outside workspace;
     no Gmail profile lookup or all-service authorization flow is invoked.
     """
-    def __init__(self, root, bind):
+    def __init__(self, root, bind, settings=None):
         self.bound_id = bind['event_id']
         self.bound_calendar = bind['calendar_id']
+        settings = settings or {'token_file': os.environ.get('AX_PHONE_CALENDAR_TOKEN_FILE'),
+                               'oauth_client_file': os.environ.get('AX_PHONE_CALENDAR_OAUTH_CLIENT_FILE')}
         cfg = GoogleConfig(workspace_root=root, live=True, calendar_id='phone-bound-event',
-            token_file=Path(os.environ['AX_PHONE_CALENDAR_TOKEN_FILE']).expanduser(),
-            oauth_client_file=Path(os.environ['AX_PHONE_CALENDAR_OAUTH_CLIENT_FILE']).expanduser()
-                if os.getenv('AX_PHONE_CALENDAR_OAUTH_CLIENT_FILE') else None)
+            token_file=Path(settings['token_file']).expanduser(),
+            oauth_client_file=Path(settings['oauth_client_file']).expanduser()
+                if settings.get('oauth_client_file') else None)
         super().__init__(cfg)
         self._account_checked = True  # No Gmail scope: token + bound event are the authority.
 
@@ -70,15 +72,19 @@ class _BoundCalendarGoogle(GoogleIO):
 
 
 class PhoneCalendar:
-    def __init__(self, data, google=None):
+    def __init__(self, data, google=None, verify_business_call=None):
         self.data = Path(data).resolve()
         self.bind_path = self.data / 'phone-calendar-bind.json'
         self.db_path = self.data / 'phone-calendar.sqlite3'
         self.outbox_path = self.data / 'phone-calendar-outbox.json'
         self.google = google  # Tests may inject an in-memory Google adapter.
+        # Server-owned provider verifier, never selected by a browser payload.
+        self.verify_business_call = verify_business_call
         self.lock = threading.RLock()
 
     def _bind(self):
+        if not self.bind_path.exists() and self._runtime_settings().get('enabled'):
+            return {'calendar_id':'primary', 'marker':MARKER, 'connector_enabled':True}
         try:
             value = json.loads(self.bind_path.read_text(encoding='utf-8-sig'))
             if not isinstance(value, dict) or value.get('calendar_id') != 'primary' or value.get('marker') != MARKER or value.get('connector_enabled') is not True:
@@ -96,21 +102,33 @@ class PhoneCalendar:
             db.row_factory = sqlite3.Row
             return [dict(r) for r in db.execute('SELECT * FROM phone_calendar_operations ORDER BY updated_at')]
 
+    def _runtime_settings(self):
+        names = ('AX_PHONE_CALENDAR_LIVE', 'AX_PHONE_CALENDAR_TOKEN_FILE', 'AX_PHONE_CALENDAR_OAUTH_CLIENT_FILE')
+        if any(name in os.environ for name in names):
+            # An explicit disabled/incomplete environment configuration must
+            # not silently switch to another account's stored credentials.
+            return {'enabled': os.getenv('AX_PHONE_CALENDAR_LIVE') == '1' and bool(os.getenv('AX_PHONE_CALENDAR_TOKEN_FILE')),
+                    'source': 'explicit_environment', 'token_file': os.getenv('AX_PHONE_CALENDAR_TOKEN_FILE'),
+                    'oauth_client_file': os.getenv('AX_PHONE_CALENDAR_OAUTH_CLIENT_FILE')}
+        from google_calendar_setup import discover_calendar_authorization
+        return discover_calendar_authorization(self.data.parent) or {'enabled': False, 'source': None}
+
     def status(self):
         bind = self._bind()
         rows = self._rows()
-        runtime = bool(bind and os.getenv('AX_PHONE_CALENDAR_LIVE') == '1' and os.getenv('AX_PHONE_CALENDAR_TOKEN_FILE'))
+        settings = self._runtime_settings()
+        runtime = bool(bind and settings.get('enabled'))
         return {'ready': bool(bind), 'status': rows[-1]['status'] if rows else ('awaiting_real_call_approval' if bind else 'not_configured'),
                 'mode': 'desktop_oauth_bound_event' if runtime else 'codex_connector_after_approval',
+                'oauth_source': settings.get('source'),
                 'external_calendar_verified': bool(rows and rows[-1]['status'] == 'verified'),
                 'write_requires_approved_real_call': True}
 
     def _validate(self, approved, call):
         if not isinstance(approved, dict) or approved.get('status') != 'approved' or not isinstance(call, dict):
             raise PhoneCalendarError('담당자가 승인한 실제 통화 변경안이 필요합니다.')
-        sid = call.get('call_sid', '')
         command_id = approved.get('id') or approved.get('command_id')
-        if not re.fullmatch(r'CA[0-9a-fA-F]{32}', sid) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', str(command_id)):
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', str(command_id)):
             raise PhoneCalendarError('실제 통화와 승인 식별자를 확인하세요.')
         proposal = approved.get('proposal', {})
         ref = proposal.get('order_ref')
@@ -118,18 +136,27 @@ class PhoneCalendar:
             raise PhoneCalendarError('지정한 발주서의 통화만 반영할 수 있습니다.')
         phone_db = self.data / 'phone.sqlite3'
         ledger_db = self.data / (ref + '.sqlite3')
-        if not phone_db.is_file() or not ledger_db.is_file():
+        provider = call.get('provider', 'twilio')
+        if provider not in ('twilio', 'vonage'):
+            raise PhoneCalendarError('검증된 실제 전화 제공자 결과만 반영합니다.')
+        if not ledger_db.is_file() or (provider == 'twilio' and not phone_db.is_file()):
             raise PhoneCalendarError('실제 통화 원장과 승인 원장이 필요합니다. 연습 결과는 반영하지 않습니다.')
         try:
-            with closing(sqlite3.connect(phone_db.as_uri() + '?mode=ro', uri=True)) as db:
-                db.row_factory = sqlite3.Row
-                row = db.execute('SELECT * FROM phone_calls WHERE call_sid=?', (sid,)).fetchone()
-                if not row or row['stage'] != 'confirmed' or row['dispatch_status'] != 'submitted' or row['context_id'].startswith('practice:'):
-                    raise PhoneCalendarError('서명 검증을 거친 확정된 실제 통화만 반영합니다.')
-                proof = db.execute("SELECT event_key FROM phone_webhooks WHERE context_id=? AND response LIKE '%확인한 일정 후보를 기록했습니다%'", (row['context_id'],)).fetchone()
-                if not proof or instant(row['proposal']) != instant(call.get('proposed_at')) or instant(row['proposal']) != instant(proposal.get('proposed_at')) or row['confirmed_text'] != call.get('confirmed_text'):
-                    raise PhoneCalendarError('통화에서 확인한 시각과 승인한 시각이 일치하지 않습니다.')
-                call_proof = hashlib.sha256((sid + proof[0]).encode()).hexdigest()
+            if provider == 'vonage':
+                sid, call_proof = self._validate_business_call(call, proposal)
+            else:
+                sid = call.get('call_sid', '')
+                if not isinstance(sid, str) or not re.fullmatch(r'CA[0-9a-fA-F]{32}', sid):
+                    raise PhoneCalendarError('실제 통화 식별자를 확인하세요.')
+                with closing(sqlite3.connect(phone_db.as_uri() + '?mode=ro', uri=True)) as db:
+                    db.row_factory = sqlite3.Row
+                    row = db.execute('SELECT * FROM phone_calls WHERE call_sid=?', (sid,)).fetchone()
+                    if not row or row['stage'] != 'confirmed' or row['dispatch_status'] != 'submitted' or row['context_id'].startswith('practice:'):
+                        raise PhoneCalendarError('서명 검증을 거친 확정된 실제 통화만 반영합니다.')
+                    proof = db.execute("SELECT event_key FROM phone_webhooks WHERE context_id=? AND response LIKE '%확인한 일정 후보를 기록했습니다%'", (row['context_id'],)).fetchone()
+                    if not proof or instant(row['proposal']) != instant(call.get('proposed_at')) or instant(row['proposal']) != instant(proposal.get('proposed_at')) or row['confirmed_text'] != call.get('confirmed_text'):
+                        raise PhoneCalendarError('통화에서 확인한 시각과 승인한 시각이 일치하지 않습니다.')
+                    call_proof = hashlib.sha256((sid + proof[0]).encode()).hexdigest()
             with closing(sqlite3.connect(ledger_db.as_uri() + '?mode=ro', uri=True)) as db:
                 db.row_factory = sqlite3.Row
                 request = db.execute("SELECT result FROM requests WHERE id=? AND action='propose'", ('call-' + sid,)).fetchone()
@@ -139,6 +166,44 @@ class PhoneCalendar:
         except (sqlite3.Error, KeyError, TypeError, json.JSONDecodeError):
             raise PhoneCalendarError('통화 및 승인 원장의 대응 증거를 확인할 수 없습니다.') from None
         return str(command_id), proposal, call_proof
+
+    def _validate_business_call(self, call, proposal):
+        call_id, task_id = call.get('call_id'), call.get('task_id')
+        if (not isinstance(call_id, str) or not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', call_id)
+                or not isinstance(task_id, str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,160}', task_id)
+                or task_id.startswith('practice:') or not callable(self.verify_business_call)):
+            raise PhoneCalendarError('서버에 연결한 업무 통화 검증기와 실제 통화 식별자가 필요합니다.')
+        try:
+            trusted = self.verify_business_call(call_id, task_id)
+        except Exception:
+            raise PhoneCalendarError('업무 전화 제공자의 서명 확정 원장을 검증하지 못했습니다.') from None
+        supplied = call.get('proof')
+        if (not isinstance(trusted, dict) or not isinstance(supplied, dict) or supplied != trusted
+                or trusted.get('provider') != 'vonage' or trusted.get('call_id') != call_id or trusted.get('task_id') != task_id
+                or trusted.get('signature_verified') is not True or trusted.get('live_dispatch') is not True
+                or trusted.get('source') != 'signed_vonage_input_webhook'):
+            raise PhoneCalendarError('실제 업무 전화의 서명·업무·통화 증거가 일치하지 않습니다.')
+        digest = trusted.get('proof_sha256', '')
+        if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest):
+            raise PhoneCalendarError('업무 통화 확정 증거 해시가 필요합니다.')
+        expected = {'provider': 'vonage', 'call_id': call_id, 'task_id': task_id, 'proof_sha256': digest}
+        attached = proposal.get('business_call')
+        if not isinstance(attached, dict) or any(attached.get(key) != value for key, value in expected.items()):
+            raise PhoneCalendarError('승인 변경안에 연결된 업무 통화 증거가 일치하지 않습니다.')
+        proof_time = instant(trusted.get('proposed_at'))
+        expected_text = proof_time.strftime('%Y-%m-%d %H:%M') + ' KST'
+        if (instant(call.get('proposed_at')) != proof_time or instant(proposal.get('proposed_at')) != proof_time
+                or call.get('confirmed_text') != expected_text
+                or ('confirmed_text' in trusted and trusted['confirmed_text'] != expected_text)
+                or ('business_call' in trusted and trusted['business_call'] is not True)
+                or ('parsed_text' in proposal and proposal['parsed_text'] != expected_text)):
+            raise PhoneCalendarError('서명된 업무 통화의 확인 문구·시각과 승인 원본이 다릅니다.')
+        for key in ('task_id', 'proof_sha256'):
+            if key in proposal and proposal[key] != expected[key]:
+                raise PhoneCalendarError('승인 원본의 업무 통화 식별자가 일치하지 않습니다.')
+        # Only a digest reaches the calendar outbox. No UUID, destination,
+        # transcript, JWT, JTI or raw provider proof is copied there.
+        return call_id, hashlib.sha256(('vonage:' + call_id + ':' + task_id + ':' + digest).encode()).hexdigest()
 
     def _save(self, operation, status):
         self.data.mkdir(parents=True, exist_ok=True)
@@ -170,6 +235,7 @@ class PhoneCalendar:
             if not bind:
                 raise PhoneCalendarError('Google 전화 연동용 가상 일정 연결 설정을 확인하세요.')
             command_id, proposal, call_proof = self._validate(approved, call)
+            runtime_settings = self._runtime_settings()
             start = instant(proposal['proposed_at'])
             duration = instant(bind['end']['dateTime']) - instant(bind['start']['dateTime']) if bind.get('start') and bind.get('end') else timedelta(hours=1)
             if not timedelta(minutes=1) <= duration <= timedelta(hours=8):
@@ -186,12 +252,12 @@ class PhoneCalendar:
             if old:
                 if old['fingerprint'] != fingerprint:
                     raise PhoneCalendarError('동일 승인에 다른 반영 내용을 재사용할 수 없습니다.')
-                can_run = self.google is not None or (os.getenv('AX_PHONE_CALENDAR_LIVE') == '1' and os.getenv('AX_PHONE_CALENDAR_TOKEN_FILE'))
+                can_run = self.google is not None or runtime_settings.get('enabled')
                 if old['status'] == 'verified' or (old['status'] == 'awaiting_connector' and not can_run):
                     return self._result(old)
                 operation.update(old)
             runtime = self.google
-            runtime_enabled = runtime is not None or (os.getenv('AX_PHONE_CALENDAR_LIVE') == '1' and os.getenv('AX_PHONE_CALENDAR_TOKEN_FILE'))
+            runtime_enabled = runtime is not None or runtime_settings.get('enabled')
             creating = not bind.get('event_id')
             if runtime_enabled and creating:
                 # Google event IDs use base32hex digits 0-9/a-v. Hex is a
@@ -199,7 +265,7 @@ class PhoneCalendar:
                 operation['event_id'] = 'a0' + fingerprint
                 bind = {**bind, 'event_id': operation['event_id']}
             if runtime is None and runtime_enabled:
-                runtime = _BoundCalendarGoogle(self.data.parent, bind)
+                runtime = _BoundCalendarGoogle(self.data.parent, bind, runtime_settings)
             if runtime is None:
                 return self._result(self._save(operation, 'awaiting_connector'))
             operation['mode'] = 'desktop_oauth_bound_event'

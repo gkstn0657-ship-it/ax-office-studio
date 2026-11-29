@@ -278,6 +278,9 @@ class PhoneTunnel:
         clean = _normalize(values)
         if consent_confirmed is not True or not clean["TWILIO_FROM_NUMBER"]:
             raise SetupError("동의한 테스트 수신 번호와 기존 발신 번호를 먼저 지정하세요.")
+        return self.start_callback_only()
+
+    def start_callback_only(self):
         if not self.executable:
             raise SetupError("기존에 설치한 cloudflared가 없습니다. 공개 HTTPS 주소를 직접 입력할 수 있습니다.")
         if not callback_listener_ready():

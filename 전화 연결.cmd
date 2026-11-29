@@ -7,6 +7,6 @@ if not exist "%ax_python%" (
   pause
   exit /b 1
 )
-"%ax_python%" -X utf8 "%~dp0phone_setup_ui.py"
+"%ax_python%" -X utf8 "%~dp0business_setup_ui.py"
 if errorlevel 1 pause
 endlocal

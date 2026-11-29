@@ -9,17 +9,21 @@ const won=n=>new Intl.NumberFormat('ko-KR').format(n)+'원';
 const local=()=>el('mode').value==='local';
 const labels={approved:'승인 완료',rejected:'거절',pending:'승인 대기',stale:'이전 변경안',conflict:'처리 상태 확인',release_delayed:'출시일 변경',proposal_created:'변경안 작성',proposal_approved:'촬영 일정 변경',proposal_rejected:'변경안 거절',proposal_stale:'변경안 만료',bootstrap:'시연 일정 준비',confirmed:'변경 완료',maintained:'유지',needs_coordination:'조율 필요',scheduled:'예약',new:'연결 준비',watching:'변경 감시',affected:'조율 필요',contacted:'회신 대기',clarify:'추가 회신 필요',applying:'원본 재확인'};
 function alertUser(s){el('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>{el('notice').textContent='';},6500);}
-async function post(action,params={}){const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-AX-Token':token},body:JSON.stringify({order:el('order').value,mode:el('mode').value,request_id:crypto.randomUUID(),...params})});const data=await response.json();if(!response.ok)throw Error(data.error||'요청을 확인해 주세요.');return data;}
+async function post(action,params={}){const headers={'Content-Type':'application/json','X-AX-Token':token};
+ if(['decide','google-decide'].includes(action)&&el('opSecret')?.value){
+   headers['X-AX-Operator']=btoa(String.fromCharCode(...new TextEncoder().encode(el('opSecret').value)));
+ }
+ const response=await fetch('/api/'+action,{method:'POST',headers,body:JSON.stringify({order:el('order').value,mode:el('mode').value,request_id:crypto.randomUUID(),...params})});const data=await response.json();if(!response.ok)throw Error(data.error||'요청을 확인해 주세요.');return data;}
 function details(entries){const dl=document.createElement('dl');for(const [k,v] of entries){const row=document.createElement('div');row.append(text('dt',k),text('dd',v));dl.append(row);}return dl;}
 function event(title,start,reason,flag){const row=text('div','','event');const middle=document.createElement('div');middle.append(text('b',title),text('small',reason));row.append(text('span',String(start).slice(5,10).replace('-','/'),'datebox'),middle,text('span',flag,'tag'));return row;}
 function dateAfter(iso,n){const d=new Date(iso.slice(0,10)+'T03:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function draw(p){
- packet=p;const s=p.state,proj=s.project,g=p.live||{phase:'new'},isLocal=local(),its=p.integrations;
+ packet=p;document.dispatchEvent(new CustomEvent('ax-state',{detail:p}));const s=p.state,proj=s.project,g=p.live||{phase:'new'},isLocal=local(),its=p.integrations;
  el('localDelay').hidden=!isLocal;el('liveActions').hidden=isLocal;el('speechForm').hidden=!isLocal;el('speechSwitch').hidden=!isLocal;
  el('releaseBadge').textContent=isLocal?'로컬 캘린더':'Google 테스트 캘린더';
  el('observe').disabled=!its.google;el('inquiry').disabled=!its.google||g.phase!=='affected';el('readReply').disabled=!its.google||!g.thread_id||!['contacted','pending','clarify'].includes(g.phase);
  el('liveHint').textContent=!its.google?'Google 테스트 계정과 전용 일정 세 개를 연결하면 원본 변경을 조회할 수 있습니다.':g.phase==='new'?'먼저 기존 출시일을 읽은 뒤, 테스트 캘린더에서 출시일을 연기하세요.':(labels[g.phase]||g.phase);
- el('mic').disabled=!isLocal;el('dial').disabled=!its.phone||(!isLocal&&!its.google);el('dial').title=its.phone?'등록된 테스트 번호에 한 통 발신':'전화 테스트 번호와 콜백 연결이 필요합니다';el('collect').hidden=!its.phone;
+ el('mic').disabled=!isLocal;el('dial').disabled=!its.phone||(!isLocal&&!its.google);el('dial').title=its.phone?'등록된 테스트 번호에 한 통 발신':'전화 테스트 번호와 콜백 연결이 필요합니다';el('dial').hidden=true;el('collect').hidden=true;
  el('parser').textContent=its.model.configured?'언어 모델 연결 설정됨':'한국어 일정 규칙';
  const e=el('events');e.replaceChildren();
  if(isLocal){e.append(event('루멘 미니 출시',proj.release_after,'기준일 '+proj.release_before,proj.incident?'연기':'예정'));
@@ -55,7 +59,7 @@ function draw(p){
  if(!isLocal)audit.append(text('li',g.verified_event?'원본 일정 ID 확인 · '+g.verified_event:labels[g.phase]||'조회 대기'));
  const calendarConnection=its.google?'출시 연기·메일 계정 설정됨':target.ready?
    (target.mode==='codex_connector_after_approval'?'실제 통화 승인 후 Codex에서 반영':'통화 승인 후 원본 캘린더에 반영'):'설정 필요';
- el('connections').replaceChildren(...details([['모델',its.model.configured?its.model.model:'로컬 규칙 사용'],['전화',its.phone?'테스트 번호 설정됨':'설정 필요'],['Google',calendarConnection]]).childNodes);
+ el('connections').replaceChildren(...details([['모델',its.model.configured?its.model.model:'로컬 규칙 사용'],['업무 전화',its.business_voice?'Vonage 회선 설정됨':'Vonage 회선 설정 필요'],['Google',calendarConnection]]).childNodes);
 }
 function message(who,s){el('discussion').append(text('p',who+' · '+s,'msg'));el('discussion').scrollTop=el('discussion').scrollHeight;}
 function speak(s,after){if(el('tts').checked)voice.speak(s,()=>{if(practiceSession&&!listen&&local())after?.();});}

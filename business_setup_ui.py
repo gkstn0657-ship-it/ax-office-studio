@@ -1,0 +1,51 @@
+"""Save the operating line for this Windows account, without making a call."""
+import os
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+from business_desk import saved_settings, save_settings
+
+
+def main():
+    window = tk.Tk()
+    window.title('AX Office · Vonage 업무 회선')
+    frame = ttk.Frame(window, padding=22)
+    frame.grid(sticky='nsew')
+    ttk.Label(frame, text='업무 전화 연결', font=('Malgun Gothic', 16, 'bold')).grid(row=0, columnspan=3, sticky='w')
+    ttk.Label(frame, text='통신사에서 발신 가능한 번호가 연결된 Voice Application의 정보를 입력하세요.').grid(row=1, columnspan=3, pady=10)
+    try:
+        saved = saved_settings()
+    except Exception:
+        saved = {}
+    fields = {}
+    labels = [('VONAGE_APPLICATION_ID','Application ID'),('VONAGE_API_KEY','API Key'),
+              ('VONAGE_SIGNATURE_SECRET','Signature Secret'),('VONAGE_PRIVATE_KEY_FILE','개인키 파일'),
+              ('VONAGE_PUBLIC_BASE_URL','콜백 주소 (임시 연결은 auto)'),('AX_VOICE_OPERATOR_TOKEN','운영자 암호 (16자 이상)'),
+              ('VONAGE_ALLOWED_COUNTRY_CODES','발신 대상 국가번호 (쉼표 구분)')]
+    for i, (key, label) in enumerate(labels, 2):
+        ttk.Label(frame,text=label).grid(row=i,column=0,sticky='w',pady=4)
+        defaults = {'VONAGE_ALLOWED_COUNTRY_CODES':'82', 'VONAGE_PUBLIC_BASE_URL':'auto'}
+        value = saved.get(key,os.getenv(key, defaults.get(key,'')))
+        fields[key] = tk.StringVar(value=value)
+        ttk.Entry(frame,textvariable=fields[key],width=42,
+            show='*' if key in ('VONAGE_API_KEY','VONAGE_SIGNATURE_SECRET','AX_VOICE_OPERATOR_TOKEN') else '').grid(row=i,column=1)
+        if key == 'VONAGE_PRIVATE_KEY_FILE':
+            def choose():
+                path = filedialog.askopenfilename(parent=window,title='Vonage 애플리케이션 개인키 선택')
+                if path:
+                    fields['VONAGE_PRIVATE_KEY_FILE'].set(path)
+            ttk.Button(frame,text='선택',command=choose).grid(row=i,column=2)
+    def save():
+        values = {key:value.get().strip() for key,value in fields.items()}
+        try:
+            save_settings({**values,'VONAGE_VOICE_ENABLED':'1'})
+        except Exception as exc:
+            messagebox.showerror('입력 확인',str(exc) if type(exc).__name__ in ('VoiceError','ValueError') else '설정 저장 위치와 Windows 계정을 확인하세요.',parent=window)
+            return
+        messagebox.showinfo('저장 완료','현재 Windows 사용자 전용으로 저장했습니다. 콘솔에서 연결 상태를 다시 확인하세요.',parent=window)
+        window.destroy()
+    ttk.Button(frame,text='이 Windows 계정에 저장',command=save).grid(row=len(labels)+2,columnspan=3,sticky='e',pady=12)
+    window.mainloop()
+
+
+if __name__ == '__main__':
+    main()

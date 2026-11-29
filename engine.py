@@ -249,7 +249,8 @@ class Engine:
             return {'status': 'noop' if rejected else 'clarify', 'reason': '거절한 시간은 일정에 반영하지 않았습니다. 가능한 새 일시를 알려주세요.', 'candidates': [], 'rejected': rejected, 'original_text': text, 'timezone': 'Asia/Seoul'}
         return {'status': 'ready', 'proposed_at': candidates[0], 'candidates': candidates, 'rejected': rejected, 'original_text': original, 'timezone': 'Asia/Seoul'}
 
-    def propose(self, text, request_id=None, now=None, order_ref=None, event_id=None, original_text=None):
+    def propose(self, text, request_id=None, now=None, order_ref=None, event_id=None, original_text=None,
+                business_call=None, expected_release=None):
         parsed = self.parse(text, now)
         if parsed['status'] != 'ready':
             return {**parsed, 'command_id': None, 'state': self.state()}
@@ -257,6 +258,8 @@ class Engine:
             con.execute('BEGIN IMMEDIATE')
             project = self._project(con)
             selected_order = order_ref or project['active_order_ref']
+            if expected_release is not None and expected_release != project['release_after']:
+                raise ValueError('통화 시작 후 출시일이 바뀌었습니다. 현재 일정을 확인하세요.')
             order = next((o for o in ORDERS if o['ref'] == selected_order), None)
             if not order:
                 raise ValueError('Unknown purchase order reference.')
@@ -268,6 +271,8 @@ class Engine:
                 con.commit()
                 return {'status': 'clarify', 'reason': '최종 양산품이 필요한 촬영입니다. 변경된 출시일 이후 시간을 알려주세요.', 'command_id': None, 'state': self.state()}
             proposal = {'proposed_at': parsed['proposed_at'], 'order_ref': selected_order, 'cost': order['change_fee'], 'currency': 'KRW', 'event_id': target['event_id'], 'original_text': str(text) if original_text is None else str(original_text), 'parsed_text': str(text), 'target': '외주 촬영팀', 'evidence': target['reason'], 'rejected_times': parsed.get('rejected', []), 'mode': 'local'}
+            if business_call:
+                proposal['business_call'] = business_call
             fp, replay = self._replay(con, request_id, 'propose', proposal)
             if replay:
                 current_command = con.execute('SELECT status FROM commands WHERE id=?', (replay['command_id'],)).fetchone()

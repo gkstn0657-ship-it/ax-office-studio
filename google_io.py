@@ -251,7 +251,7 @@ class _Tokens:
         return str(data["access_token"])
 
 
-def authorize_desktop(config: GoogleConfig, *, timeout_seconds: int = 180) -> dict[str, Any]:
+def authorize_desktop(config: GoogleConfig, *, timeout_seconds: int = 180, scopes: tuple[str, ...] = SCOPES) -> dict[str, Any]:
     """Explicit user action only: system-browser Desktop OAuth + PKCE loopback.
 
     Never called by import, status(), or GoogleIO construction. The token file
@@ -264,6 +264,9 @@ def authorize_desktop(config: GoogleConfig, *, timeout_seconds: int = 180) -> di
     config.validate()
     if not config.live:
         raise LiveDisabled("Desktop authorization requires explicit live opt-in")
+    if isinstance(scopes, str) or not scopes or any(scope not in SCOPES for scope in scopes):
+        raise ScopeViolation("Choose supported explicit OAuth scopes")
+    requested_scopes = tuple(dict.fromkeys(scopes))
     if config.token_file is None:
         raise GoogleIOError("Choose an OAuth token file outside the workspace first")
     client = _read_secret(config.oauth_client_file).get("installed")
@@ -294,7 +297,7 @@ def authorize_desktop(config: GoogleConfig, *, timeout_seconds: int = 180) -> di
     with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
         server.timeout = 1
         redirect = f"http://127.0.0.1:{server.server_port}/"
-        url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({"client_id": client["client_id"], "redirect_uri": redirect, "response_type": "code", "scope": " ".join(SCOPES), "state": state, "code_challenge": challenge, "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"})
+        url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({"client_id": client["client_id"], "redirect_uri": redirect, "response_type": "code", "scope": " ".join(requested_scopes), "state": state, "code_challenge": challenge, "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"})
         if not webbrowser.open(url):
             raise GoogleIOError("System browser could not be opened for Desktop OAuth")
         deadline = time.monotonic() + timeout_seconds

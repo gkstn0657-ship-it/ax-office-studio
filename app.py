@@ -15,6 +15,7 @@ from pathlib import Path
 from engine import Engine
 from conversation import Conversation
 from live_flow import LiveCase
+from business_desk import BusinessDesk, profile_path
 
 ROOT=Path(__file__).resolve().parent
 ORDERS=('AX-PO-1128','AX-LUMENFILM01')
@@ -33,10 +34,11 @@ class Office:
             self.engines[order]=engine
             self.dialogues[order]=Conversation(engine,str(data/(order+'-speech.sqlite3')))
         self.phone=None
-        self.phone_calendar=None
-        if (data/'phone-calendar-bind.json').is_file():
-            from phone_calendar import PhoneCalendar
-            self.phone_calendar=PhoneCalendar(data)
+        self.business_lock=threading.RLock()
+        self.business_profile_version=self.profile_version() if use_saved_phone else None
+        self.business=BusinessDesk(self,use_saved_phone)
+        from phone_calendar import PhoneCalendar
+        self.phone_calendar=PhoneCalendar(data,verify_business_call=self.business.service.verify_result if self.business.service else None)
         self.use_saved_phone=use_saved_phone
         self.phone_settings_version=None
         self.phone_lock=threading.RLock()
@@ -92,6 +94,27 @@ class Office:
                 self.phone=None
                 self.config_errors['phone']=type(err).__name__
 
+    @staticmethod
+    def profile_version():
+        if os.name=='nt':
+            try:
+                return profile_path().stat().st_mtime_ns
+            except OSError:
+                pass
+        return None
+
+    def refresh_business(self):
+        if not self.use_saved_phone:
+            return
+        with self.business_lock:
+            version=self.profile_version()
+            if version==self.business_profile_version:
+                return
+            self.business=BusinessDesk(self,True)
+            self.business_profile_version=version
+            if self.phone_calendar:
+                self.phone_calendar.verify_business_call=self.business.service.verify_result if self.business.service else None
+
     def phone_information(self,context_id,text):
         if context_id.startswith('live-'):
             case=self.live.status() if self.live else {}
@@ -112,24 +135,28 @@ class Office:
             reply=self.dialogues[order].information(text)
         return reply['speech'] if reply else None
 
-    def confirmed_phone_command(self,order):
+    def confirmed_phone_command(self,order,command_id=None):
+        business_call,command=self.business.proven_command(order,command_id)
+        if business_call:
+            return business_call,command
         if not self.phone:
             return None,None
         call=self.phone.result(self.ctx(order,'local'))
         if not call or not call.get('call_sid'):
             return None,None
         command=self.engines[order].command_from_call(call['call_sid'])
-        if (not command or command['proposal']['order_ref']!=order
+        if (not command or (command_id and command['id']!=command_id) or command['proposal']['order_ref']!=order
                 or command['proposal']['proposed_at']!=call.get('proposed_at')):
             return None,None
         return call,command
 
     def packet(self,order):
         self.refresh_phone()
+        self.refresh_business()
         calendar=self.phone_calendar.status() if self.phone_calendar is not None and order==ORDERS[0] else {}
         _,command=self.confirmed_phone_command(order) if calendar.get('ready') else (None,None)
         return {'state':self.engines[order].state(),'audit':self.engines[order].audit(15),
-                'integrations':{'phone':self.phone is not None,'google':self.live is not None,
+                'integrations':{'phone':self.phone is not None,'business_voice':self.business.service is not None,'google':self.live is not None,
                     'model':self.dialogues[order].model_status(),'errors':self.config_errors},
                 'phone_calendar':{**calendar,'command_id':command['id'] if command else None},
                 'live':self.live.status() if self.live else None}
@@ -170,14 +197,16 @@ class Office:
             if b['verdict'] not in ('approve','reject'):raise ValueError('승인 값을 확인하세요.')
             sync=(b['verdict']=='approve' and b.get('phone_calendar') is True)
             if sync:
-                call,command=self.confirmed_phone_command(order)
+                call,command=self.confirmed_phone_command(order,b['command_id'])
                 if (order!=ORDERS[0] or not command or command['id']!=b['command_id'] or not self.phone_calendar
                         or not self.phone_calendar.status().get('ready')):
                     raise ValueError('이 변경안의 실제 통화와 Google 검증 일정을 다시 확인하세요.')
             result=engine.decide(b['command_id'],b['verdict'],request_id=b['request_id'])
             if sync and result['status']=='approved':
-                approved=engine.command_from_call(call['call_sid'])
+                approved=engine.command_from_call(call.get('call_id') or call['call_sid'])
                 result['phone_calendar']=self.phone_calendar.apply(approved,call)
+        elif action in ('business-dial','business-result','business-list'):
+            result=self.business.run(action,b,order,mode)
         elif action=='dial':
             self.refresh_phone()
             if not self.phone:raise ValueError('Twilio 테스트 번호와 콜백 주소를 설정하세요.')
@@ -231,6 +260,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get('Host','') in {f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'}
 
     def do_GET(self):
+        if self.server.callbacks and self.path=='/voice/vonage/health':
+            return self.reply(200,'{"service":"ax-vonage-callback","version":1}','application/json')
         if self.server.callbacks and self.local_host() and self.path=='/phone/readiness':
             return self.reply(200,'{"app":"AX Office","callback_only":true}','application/json')
         if self.server.callbacks or not self.local_host():
@@ -242,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
             order=urllib.parse.parse_qs(path.query).get('order',[ORDERS[0]])[0]
             if order not in ORDERS:return self.reply(400,'','text/plain')
             return self.reply(200,json.dumps(self.server.office.packet(order),ensure_ascii=False),'application/json; charset=utf-8')
-        assets={'/':'index.html','/styles.css':'styles.css','/office.js':'office.js','/voice.js':'voice.js'}
+        assets={'/':'index.html','/styles.css':'styles.css','/office.js':'office.js','/voice.js':'voice.js','/business.js':'business.js'}
         if path.path not in assets:return self.reply(404,'','text/plain')
         file=ROOT/'static'/assets[path.path]
         content=file.read_text(encoding='utf-8').replace('AX_LOCAL_TOKEN',TOKEN) if path.path=='/' else file.read_bytes()
@@ -254,6 +285,13 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<length<=32768:return self.reply(413,'','text/plain')
             body=self.rfile.read(length)
             if self.server.callbacks:
+                route=urllib.parse.urlsplit(self.path)
+                if route.path in ('/voice/vonage/input','/voice/vonage/event'):
+                    service=self.server.office.business.service
+                    if not service:return self.reply(404,'','text/plain')
+                    if self.headers.get_content_type()!='application/json':return self.reply(415,'','text/plain')
+                    answer=service.webhook(route.path.rsplit('/',1)[1],body,self.headers.get('Authorization',''),route.query)
+                    return self.reply(200,json.dumps(answer,ensure_ascii=False),'application/json; charset=utf-8')
                 if not self.server.office.phone or urllib.parse.urlsplit(self.path).path not in ('/phone/voice','/phone/gather','/phone/status'):
                     return self.reply(404,'','text/plain')
                 if self.headers.get_content_type()!='application/x-www-form-urlencoded':return self.reply(415,'','text/plain')
@@ -267,6 +305,16 @@ class Handler(BaseHTTPRequestHandler):
             if not self.path.startswith('/api/') or self.headers.get_content_type()!='application/json':return self.reply(404,'','text/plain')
             payload=json.loads(body)
             if not isinstance(payload,dict):raise ValueError('잘못된 입력입니다.')
+            office=self.server.office
+            protect=self.path.startswith('/api/business-')
+            if self.path=='/api/decide' and payload.get('order',ORDERS[0]) in ORDERS:
+                engine=office.engines[payload.get('order',ORDERS[0])]
+                protect=any(c['id']==payload.get('command_id') and c['proposal'].get('business_call')
+                            for c in engine.state()['commands'])
+            if self.path=='/api/google-decide' and office.live:
+                protect=(office.live.status().get('reply_source') or '').startswith('vonage:')
+            if protect and not office.business.authenticated(self.headers.get('X-AX-Operator','')):
+                return self.reply(403,'{"error":"운영 회선 연결 및 운영자 암호를 확인하세요."}','application/json; charset=utf-8')
             if self.path=='/api/voice-preview':
                 import local_tts
                 phrase=payload.get('text')
@@ -302,7 +350,7 @@ if __name__=='__main__':
     production=args.data.resolve()==(ROOT/'data').resolve()
     office=Office(args.data,use_saved_phone=production)
     console=server(args.port,office)
-    if production or office.phone:
+    if production or office.phone or office.business.service:
         webhook=server(int(os.getenv('AX_CALLBACK_PORT','8766')),office,True)
         threading.Thread(target=webhook.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{console.server_port}'
